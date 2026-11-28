@@ -8,7 +8,7 @@
 
 import type { GuildConfig, RosterNeed } from "../config/guild.js";
 import { matchNeed } from "../config/guild.js";
-import type { CandidateState } from "../ledger/ledger.js";
+import type { Interest, Stage } from "../ledger/ledger.js";
 import type { CandidateFacts } from "../sources/types.js";
 import type { ScheduleFit } from "./schedule-fit.js";
 import { scheduleFit } from "./schedule-fit.js";
@@ -34,8 +34,10 @@ export interface RankedCandidate {
   readonly group: Group;
   /** Already contacted, with the date, where the ledger knows. */
   readonly contactedAt: Date | null;
-  /** What the ledger says about them, if anything. `passed` here means a human said no. */
-  readonly state: CandidateState | null;
+  /** What we think of them: `passed` means we said no. Null if the ledger has never seen them. */
+  readonly interest: Interest | null;
+  /** Where the conversation got to. `declined` means they said no. */
+  readonly stage: Stage | null;
   /** The channel the last message went out on, where the ledger recorded one. */
   readonly contactVia: string | null;
   readonly reasons: readonly string[];
@@ -47,7 +49,7 @@ export interface RankOptions {
   /** Lookup into the ledger. Returns null for someone never contacted. */
   readonly lastContactedAt?: (facts: CandidateFacts) => Date | null;
   /** Lookup into the ledger. Returns null for someone the ledger has never seen. */
-  readonly stateOf?: (facts: CandidateFacts) => CandidateState | null;
+  readonly personOf?: (facts: CandidateFacts) => { interest: Interest; stage: Stage } | null;
   /** How we last reached them. A date alone does not say whether they can have seen it. */
   readonly contactVia?: (facts: CandidateFacts) => string | null;
   readonly now?: Date;
@@ -130,14 +132,14 @@ export function rankCandidates(
 ): RankedCandidate[] {
   const now = options.now ?? new Date();
   const lookup = options.lastContactedAt ?? (() => null);
-  const stateLookup = options.stateOf ?? (() => null);
+  const personLookup = options.personOf ?? (() => null);
   const viaLookup = options.contactVia ?? (() => null);
 
   const ranked = candidates.map<RankedCandidate>((facts) => {
     const fit = scheduleFit(facts.schedule, options.guild.raid);
     const need = matchNeed(options.guild, facts.className, facts.role);
     const contactedAt = lookup(facts);
-    const state = stateLookup(facts);
+    const person = personLookup(facts);
     const contactVia = viaLookup(facts);
 
     const group: Group =
@@ -155,7 +157,8 @@ export function rankCandidates(
       need,
       group,
       contactedAt,
-      state,
+      interest: person?.interest ?? null,
+      stage: person?.stage ?? null,
       contactVia,
       quality: qualityScore(facts),
       reasons: buildReasons(facts, fit, need, options.guild, contactedAt, contactVia, now),
@@ -176,23 +179,12 @@ export function rankCandidates(
 }
 
 /**
- * States that mean no draft should be written.
- *
- * `tentative` is in here for the opposite reason to the rest: not because the answer is settled
- * but because it explicitly is not. A maybe that gets auto-drafted stops being a maybe.
+ * Interests that close a candidate: we have decided, and the decision stands.
  */
-const SETTLED: readonly CandidateState[] = [
-  "passed",
-  "joined",
-  "declined",
-  "contacted",
-  "replied",
-  "trial",
-  "tentative",
-];
+const CLOSED_INTEREST: readonly Interest[] = ["passed"];
 
-/** States where the answer is final: the candidate should not appear in a sweep again at all. */
-const CLOSED: readonly CandidateState[] = ["passed", "joined", "declined"];
+/** Stages that close a candidate: the conversation is over, one way or the other. */
+const CLOSED_STAGE: readonly Stage[] = ["joined", "declined"];
 
 /**
  * Split off candidates whose story is over.
@@ -208,7 +200,10 @@ export function partitionDecided(ranked: readonly RankedCandidate[]): {
   const visible: RankedCandidate[] = [];
   const hidden: RankedCandidate[] = [];
   for (const candidate of ranked) {
-    if (candidate.state !== null && CLOSED.includes(candidate.state)) hidden.push(candidate);
+    const closed =
+      (candidate.interest !== null && CLOSED_INTEREST.includes(candidate.interest)) ||
+      (candidate.stage !== null && CLOSED_STAGE.includes(candidate.stage));
+    if (closed) hidden.push(candidate);
     else visible.push(candidate);
   }
   return { visible, hidden };
@@ -217,16 +212,18 @@ export function partitionDecided(ranked: readonly RankedCandidate[]): {
 /**
  * Candidates worth drafting a message to.
  *
- * Three conditions, and the third is the one that bites: schedule-confirmed, never contacted, and
- * **not already settled in the ledger**. Grouping is computed from a candidate's facts alone, so a
- * blacklisted player still ranks as "ready" — they are, after all, still a schedule-matched healer.
- * Without this filter the next sweep writes them a friendly note.
+ * Schedule-confirmed, never contacted, we have not already said no, the conversation has not
+ * started, and they are not a deliberate maybe. `tentative` is excluded for the opposite reason
+ * to the rest: not because the answer is settled but because it explicitly is not, and a maybe
+ * that gets auto-drafted stops being a maybe.
  */
 export function draftable(ranked: readonly RankedCandidate[]): RankedCandidate[] {
   return ranked.filter(
     (r) =>
       r.group === "ready" &&
       r.contactedAt === null &&
-      (r.state === null || !SETTLED.includes(r.state)),
+      r.interest !== "passed" &&
+      r.interest !== "tentative" &&
+      (r.stage === null || r.stage === "seen"),
   );
 }

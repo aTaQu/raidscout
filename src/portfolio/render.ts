@@ -72,14 +72,24 @@ function card(candidate: RankedCandidate, icons: Record<string, string>): string
 
   const reasons = candidate.reasons.map((r) => `<li>${escapeHtml(r)}</li>`).join("");
 
-  const already =
-    candidate.contactedAt !== null
-      ? `<span class="warn">contacted${candidate.contactVia === null ? "" : ` via ${escapeHtml(candidate.contactVia)}`} &middot; ${candidate.contactedAt.toISOString().slice(0, 10)}</span>`
-      : candidate.state === "tentative"
-        ? `<span class="tag tent">you marked this tentative</span>`
-        : candidate.state === "shortlisted"
-          ? `<span class="tag short">shortlisted</span>`
-          : "";
+  // Both axes can be true at once, which is the point of splitting them: someone can be
+  // shortlisted AND mid-conversation, and the card should say so rather than pick one.
+  const tags: string[] = [];
+  if (candidate.interest === "shortlisted") tags.push(`<span class="tag short">shortlisted</span>`);
+  if (candidate.interest === "tentative") {
+    tags.push(`<span class="tag tent">you marked this tentative</span>`);
+  }
+  if (candidate.contactedAt !== null) {
+    const via = candidate.contactVia === null ? "" : ` via ${escapeHtml(candidate.contactVia)}`;
+    const stage =
+      candidate.stage !== null && candidate.stage !== "contacted"
+        ? ` &middot; ${candidate.stage}`
+        : "";
+    tags.push(
+      `<span class="warn">contacted${via} &middot; ${candidate.contactedAt.toISOString().slice(0, 10)}${stage}</span>`,
+    );
+  }
+  const already = tags.join("");
 
   const nameStyle = colour === null ? "" : ` style="color:${colour}"`;
 
@@ -91,8 +101,8 @@ function card(candidate: RankedCandidate, icons: Record<string, string>): string
 <p class="contact">${contactLine(candidate)}</p>
 ${f.bio === null ? "" : `<blockquote>${escapeHtml(f.bio)}</blockquote>`}
 <div class="actions">
-<button class="mark ok" data-v="accept"${candidate.state === "shortlisted" ? ' data-on="1"' : ""} aria-label="Accept ${escapeHtml(f.displayName)}">&#10003;</button>
-<button class="mark maybe" data-v="tentative"${candidate.state === "tentative" ? ' data-on="1"' : ""} aria-label="Mark ${escapeHtml(f.displayName)} tentative">?</button>
+<button class="mark ok" data-v="accept"${candidate.interest === "shortlisted" ? ' data-on="1"' : ""} aria-label="Accept ${escapeHtml(f.displayName)}">&#10003;</button>
+<button class="mark maybe" data-v="tentative"${candidate.interest === "tentative" ? ' data-on="1"' : ""} aria-label="Mark ${escapeHtml(f.displayName)} tentative">?</button>
 <button class="mark no" data-v="pass" aria-label="Pass on ${escapeHtml(f.displayName)}">&#10007;</button>
 </div>
 </article>`;

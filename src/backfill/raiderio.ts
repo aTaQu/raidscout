@@ -45,7 +45,7 @@ export function applyRaiderioBackfill(
 
     // Order matters: recordExistingThread moves 'seen' to 'contacted', so promote afterwards.
     if (thread.theyReplied) {
-      ledger.setState(thread.key, "replied");
+      ledger.setStage(thread.key, "replied", "they wrote back in the backfilled thread");
       replied += 1;
     }
   }

@@ -35,7 +35,7 @@ describe("recordSighting", () => {
 
     expect(created).toBe(true);
     expect(key).toBe("eu/silvermoon/fluoroquin");
-    expect(ledger.get(key)?.state).toBe("seen");
+    expect(ledger.personFor(key)?.stage).toBe("seen");
   });
 
   it("does not duplicate a candidate seen again on another venue", () => {
@@ -60,13 +60,15 @@ describe("recordSighting", () => {
     expect(ledger.get(key)?.displayName).toBe("Saürfang");
   });
 
-  it("does not move a candidate back to 'seen' when sighted again", () => {
+  it("does not disturb interest or stage when sighted again", () => {
     const { key } = ledger.recordSighting({ identity: ROAMS, venue: "raiderio", at: DAY_ONE });
-    ledger.setState(key, "shortlisted");
+    ledger.setInterest(key, "shortlisted");
+    ledger.setStage(key, "replied");
 
     ledger.recordSighting({ identity: ROAMS, venue: "discord", at: DAY_TWO });
 
-    expect(ledger.get(key)?.state).toBe("shortlisted");
+    expect(ledger.personFor(key)?.interest).toBe("shortlisted");
+    expect(ledger.personFor(key)?.stage).toBe("replied");
   });
 
   it("attaches aliases given with the sighting", () => {
@@ -93,7 +95,7 @@ describe("contact history", () => {
     ledger.recordContact(key, { channel: "discord", at: DAY_TWO, note: "daytime pitch" });
 
     expect(ledger.lastContactedAt(key)?.toISOString()).toBe(DAY_TWO.toISOString());
-    expect(ledger.get(key)?.state).toBe("contacted");
+    expect(ledger.personFor(key)?.stage).toBe("contacted");
   });
 
   it("returns the most recent of several contacts", () => {
@@ -106,10 +108,10 @@ describe("contact history", () => {
 
   it("does not downgrade a candidate who already replied", () => {
     const { key } = ledger.recordSighting({ identity: ROAMS, venue: "discord", at: DAY_ONE });
-    ledger.setState(key, "replied");
+    ledger.setStage(key, "replied");
     ledger.recordContact(key, { channel: "discord", at: DAY_TWO });
 
-    expect(ledger.get(key)?.state).toBe("replied");
+    expect(ledger.personFor(key)?.stage).toBe("replied");
   });
 
   it("refuses to record contact against an unknown candidate", () => {
@@ -152,7 +154,7 @@ describe("outreach guard", () => {
 
     expect(ledger.readyForOutreach()).toEqual([]);
     expect(ledger.awaitingThreadCheck()).toEqual([]);
-    expect(ledger.get(key)?.state).toBe("contacted");
+    expect(ledger.personFor(key)?.stage).toBe("contacted");
   });
 
   it("notes why a backfilled thread is on the record", () => {
@@ -174,7 +176,7 @@ describe("outreach guard", () => {
   it("excludes candidates already passed on", () => {
     const { key } = ledger.recordSighting({ identity: ROAMS, venue: "discord", at: DAY_ONE });
     ledger.markThreadsChecked(key, DAY_ONE);
-    ledger.setState(key, "passed");
+    ledger.setInterest(key, "passed");
 
     expect(ledger.readyForOutreach()).toEqual([]);
     expect(ledger.awaitingThreadCheck()).toEqual([]);
@@ -257,14 +259,14 @@ describe("lastContact", () => {
 describe("declined", () => {
   it("is a separate answer from passed", () => {
     const { key } = ledger.recordSighting({ identity: ROAMS, venue: "discord", at: DAY_ONE });
-    ledger.setState(key, "declined");
-    expect(ledger.get(key)?.state).toBe("declined");
+    ledger.setStage(key, "declined");
+    expect(ledger.personFor(key)?.stage).toBe("declined");
   });
 
   it("closes the candidate like passed does", () => {
     const { key } = ledger.recordSighting({ identity: ROAMS, venue: "discord", at: DAY_ONE });
     ledger.markThreadsChecked(key, DAY_ONE);
-    ledger.setState(key, "declined");
+    ledger.setStage(key, "declined");
 
     expect(ledger.readyForOutreach()).toEqual([]);
     expect(ledger.awaitingThreadCheck()).toEqual([]);

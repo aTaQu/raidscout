@@ -176,7 +176,10 @@ async function main(): Promise<void> {
       guild: SUBSTITUTE,
       now,
       lastContactedAt: (facts) => ledger.lastContactedAt(candidateKey(facts.identity)),
-      stateOf: (facts) => ledger.get(candidateKey(facts.identity))?.state ?? null,
+      personOf: (facts) => {
+        const person = ledger.personFor(candidateKey(facts.identity));
+        return person === null ? null : { interest: person.interest, stage: person.stage };
+      },
       contactVia: (facts) => ledger.lastContact(candidateKey(facts.identity))?.channel ?? null,
     });
 

@@ -31,14 +31,14 @@ describe("applyRaiderioBackfill", () => {
     const summary = applyRaiderioBackfill(ledger, [noReply()]);
 
     expect(summary).toEqual({ imported: 1, created: 1, replied: 0 });
-    const candidate = ledger.get(noReply().key);
-    expect(candidate?.state).toBe("contacted");
+    const candidate = ledger.personFor(noReply().key);
+    expect(candidate?.stage).toBe("contacted");
     expect(candidate?.displayName).toBe("Tinwright");
   });
 
   it("promotes a candidate who wrote back to 'replied'", () => {
     applyRaiderioBackfill(ledger, [replied()]);
-    expect(ledger.get(replied().key)?.state).toBe("replied");
+    expect(ledger.personFor(replied().key)?.stage).toBe("replied");
   });
 
   it("keeps backfilled people out of the outreach queue entirely", () => {

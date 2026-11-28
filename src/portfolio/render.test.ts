@@ -116,7 +116,7 @@ describe("renderPortfolio", () => {
     const ranked = rankCandidates([facts({ name: "Maybe" })], {
       guild: SUBSTITUTE,
       now: NOW,
-      stateOf: () => "tentative",
+      personOf: () => ({ interest: "tentative", stage: "seen" }),
     });
     const html = renderPortfolio(ranked, { guild: SUBSTITUTE, generatedAt: NOW });
 
@@ -128,7 +128,7 @@ describe("renderPortfolio", () => {
     const ranked = rankCandidates([facts({ name: "Maybe" })], {
       guild: SUBSTITUTE,
       now: NOW,
-      stateOf: () => "tentative",
+      personOf: () => ({ interest: "tentative", stage: "seen" }),
     });
     expect(renderPortfolio(ranked, { guild: SUBSTITUTE, generatedAt: NOW })).toContain("Maybe");
   });

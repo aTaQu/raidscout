@@ -15,7 +15,7 @@
  */
 
 import type { CandidateKey } from "../identity/identity.js";
-import type { CandidateState, ContactChannel } from "../ledger/ledger.js";
+import type { ContactChannel, Interest, Stage } from "../ledger/ledger.js";
 import { Ledger } from "../ledger/ledger.js";
 
 const CHANNELS: readonly ContactChannel[] = [
@@ -66,14 +66,19 @@ function resolve(ledger: Ledger, input: string): Resolution {
 }
 
 async function main(): Promise<void> {
-  const groups: [string, CandidateState][] = [
+  // Which axis each flag moves. Marking somebody shortlisted no longer disturbs where the
+  // conversation got to, and logging that they replied no longer erases the shortlist.
+  const interests: [string, Interest][] = [
     ["accept", "shortlisted"],
     ["tentative", "tentative"],
+    ["pass", "passed"],
+  ];
+  const stages: [string, Stage][] = [
+    ["contacted-stage", "contacted"],
     ["replied", "replied"],
     ["trial", "trial"],
     ["joined", "joined"],
     ["declined", "declined"],
-    ["pass", "passed"],
   ];
 
   const contacted = names(flag("contacted"));
@@ -81,12 +86,16 @@ async function main(): Promise<void> {
   const note = flag("note");
   const ledgerPath = flag("ledger") ?? "data/ledger.sqlite";
 
-  const any = contacted.length > 0 || groups.some(([f]) => names(flag(f)).length > 0);
+  const followUp = flag("follow-up");
+  const any =
+    contacted.length > 0 ||
+    followUp !== null ||
+    [...interests, ...stages].some(([f]) => names(flag(f)).length > 0);
   if (!any) {
-    console.error(
-      'usage: decide --accept|--tentative|--pass|--replied|--trial|--joined|--declined "Name, Name"',
-    );
+    console.error('usage: decide --accept|--tentative|--pass "Name"   (what we think)');
+    console.error('       decide --replied|--trial|--joined|--declined "Name"   (where it got to)');
     console.error('       decide --contacted "Name" --via discord [--note "..."]');
+    console.error('       decide --chase "Name" --follow-up 2026-12-05');
     process.exitCode = 1;
     return;
   }
@@ -103,16 +112,38 @@ async function main(): Promise<void> {
   const problems: string[] = [];
 
   try {
-    for (const [flagName, state] of groups) {
+    for (const [flagName, interest] of interests) {
       for (const input of names(flag(flagName))) {
         const found = resolve(ledger, input);
         if (!found.ok) {
           problems.push(`${found.label}: ${found.problem}`);
           continue;
         }
-        ledger.setState(found.key, state);
-        console.log(`${state.padEnd(12)} ${found.key}`);
+        ledger.setInterest(found.key, interest, flag("why") ?? undefined);
+        console.log(`interest ${interest.padEnd(12)} ${found.key}`);
       }
+    }
+
+    for (const [flagName, stage] of stages) {
+      for (const input of names(flag(flagName))) {
+        const found = resolve(ledger, input);
+        if (!found.ok) {
+          problems.push(`${found.label}: ${found.problem}`);
+          continue;
+        }
+        ledger.setStage(found.key, stage, flag("why") ?? undefined);
+        console.log(`stage    ${stage.padEnd(12)} ${found.key}`);
+      }
+    }
+
+    for (const input of names(followUp === null ? null : flag("chase"))) {
+      const found = resolve(ledger, input);
+      if (!found.ok) {
+        problems.push(`${found.label}: ${found.problem}`);
+        continue;
+      }
+      ledger.setFollowUp(found.key, new Date(followUp as string));
+      console.log(`chase on ${followUp}   ${found.key}`);
     }
 
     for (const input of contacted) {

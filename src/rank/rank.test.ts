@@ -200,7 +200,7 @@ describe("partitionDecided", () => {
   it("hides a candidate who was passed on", () => {
     const ranked = rankCandidates(
       [candidate({ name: "Zaloo", className: "Priest", role: "healer" })],
-      { ...opts, stateOf: () => "passed" },
+      { ...opts, personOf: () => ({ interest: "passed", stage: "seen" }) },
     );
     const { visible, hidden } = partitionDecided(ranked);
 
@@ -211,25 +211,25 @@ describe("partitionDecided", () => {
   it("hides someone who already joined", () => {
     const ranked = rankCandidates([candidate({ name: "Member", role: "healer" })], {
       ...opts,
-      stateOf: () => "joined",
+      personOf: () => ({ interest: "none", stage: "joined" }),
     });
     expect(partitionDecided(ranked).visible).toEqual([]);
   });
 
   it("keeps someone mid-conversation, since that is not a closed answer", () => {
-    for (const state of [
-      "contacted",
-      "replied",
-      "trial",
-      "shortlisted",
-      "seen",
-      "tentative",
-    ] as const) {
+    for (const stage of ["contacted", "replied", "trial", "seen"] as const) {
       const ranked = rankCandidates([candidate({ name: "Open", role: "healer" })], {
         ...opts,
-        stateOf: () => state,
+        personOf: () => ({ interest: "none", stage }),
       });
-      expect(partitionDecided(ranked).visible, `state ${state}`).toHaveLength(1);
+      expect(partitionDecided(ranked).visible, `stage ${stage}`).toHaveLength(1);
+    }
+    for (const interest of ["shortlisted", "tentative", "none"] as const) {
+      const ranked = rankCandidates([candidate({ name: "Open", role: "healer" })], {
+        ...opts,
+        personOf: () => ({ interest, stage: "seen" }),
+      });
+      expect(partitionDecided(ranked).visible, `interest ${interest}`).toHaveLength(1);
     }
   });
 
@@ -248,7 +248,7 @@ describe("draftable", () => {
       [candidate({ name: "Zaloo", className: "Priest", role: "healer" })],
       {
         ...opts,
-        stateOf: () => "passed",
+        personOf: () => ({ interest: "passed", stage: "seen" }),
       },
     );
 
@@ -257,19 +257,29 @@ describe("draftable", () => {
   });
 
   it("never drafts for someone already in a conversation", () => {
-    for (const state of ["contacted", "replied", "trial", "joined"] as const) {
+    for (const stage of ["contacted", "replied", "trial", "joined", "declined"] as const) {
       const ranked = rankCandidates(
         [candidate({ name: "Known", className: "Priest", role: "healer" })],
-        { ...opts, stateOf: () => state },
+        { ...opts, personOf: () => ({ interest: "none", stage }) },
       );
-      expect(draftable(ranked), `state ${state}`).toEqual([]);
+      expect(draftable(ranked), `stage ${stage}`).toEqual([]);
     }
+  });
+
+  it("still drafts for someone shortlisted but not yet written to", () => {
+    // The whole point of two axes: being shortlisted and being mid-conversation are different
+    // facts, and a shortlist mark must not look like a conversation that has already started.
+    const ranked = rankCandidates(
+      [candidate({ name: "Picked", className: "Priest", role: "healer" })],
+      { ...opts, personOf: () => ({ interest: "shortlisted", stage: "seen" }) },
+    );
+    expect(draftable(ranked)).toHaveLength(1);
   });
 
   it("never drafts for a tentative candidate, because a maybe is not a yes", () => {
     const ranked = rankCandidates(
       [candidate({ name: "Maybe", className: "Priest", role: "healer" })],
-      { ...opts, stateOf: () => "tentative" },
+      { ...opts, personOf: () => ({ interest: "tentative", stage: "seen" }) },
     );
     expect(draftable(ranked)).toEqual([]);
   });
@@ -277,7 +287,7 @@ describe("draftable", () => {
   it("still drafts for a shortlisted candidate, which is a yes rather than a decision to stop", () => {
     const ranked = rankCandidates(
       [candidate({ name: "Picked", className: "Priest", role: "healer" })],
-      { ...opts, stateOf: () => "shortlisted" },
+      { ...opts, personOf: () => ({ interest: "shortlisted", stage: "seen" }) },
     );
     expect(draftable(ranked)).toHaveLength(1);
   });
