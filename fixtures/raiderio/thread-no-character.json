@@ -1,0 +1,38 @@
+{
+  "thread": {
+    "id": 700004,
+    "slug": "general-enquiry",
+    "subject": "General enquiry",
+    "type": "recruitment",
+    "is_locked": false,
+    "closed_by": null,
+    "closed_at": null
+  },
+  "recipients": [
+    { "entityType": "group", "id": 999001, "name": "Testguild", "yourself": true },
+    { "entityType": "user", "id": 51004, "name": "Grimwald", "yourself": false }
+  ],
+  "posts": [
+    {
+      "content": "Heyo we are a daytime raiding guild looking to expand our roster.",
+      "author": "testofficer",
+      "authorAvatar": null,
+      "tags": [],
+      "reactions": [],
+      "reactionsSyncedAt": "2026-11-22T22:00:00.000Z",
+      "id": 880004,
+      "published_at": "2026-11-22T22:00:00.000Z",
+      "deleted_at": null,
+      "is_priority": false,
+      "is_draft": false
+    }
+  ],
+  "maxPostIdViewed": 880004,
+  "refreshed_at": "2026-11-28T08:00:00.000Z",
+  "query": { "id": 700004 },
+  "participantProfiles": {
+    "character_profile_id": null,
+    "group_profile_id": 363431,
+    "character_profile": null
+  }
+}

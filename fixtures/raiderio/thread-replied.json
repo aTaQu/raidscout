@@ -1,0 +1,76 @@
+{
+  "thread": {
+    "id": 700002,
+    "slug": "requested-raiding-application-for-quillon",
+    "subject": "Requested raiding application for Quillon",
+    "type": "recruitment",
+    "is_locked": false,
+    "closed_by": 51002,
+    "closed_at": "2026-11-24T18:56:49.000Z"
+  },
+  "recipients": [
+    { "entityType": "group", "id": 999001, "name": "Testguild", "yourself": true },
+    { "entityType": "user", "id": 51002, "name": "Quillon", "yourself": false }
+  ],
+  "posts": [
+    {
+      "content": "Thanks for reaching out, the times do not work for me.",
+      "author": "Quillon",
+      "authorAvatar": null,
+      "tags": [],
+      "reactions": [],
+      "reactionsSyncedAt": "2026-11-23T09:10:00.000Z",
+      "id": 880003,
+      "published_at": "2026-11-23T09:10:00.000Z",
+      "deleted_at": null,
+      "is_priority": false,
+      "is_draft": false
+    },
+    {
+      "content": "Heyo we are a daytime raiding guild looking to expand our roster.",
+      "author": "testofficer",
+      "authorAvatar": null,
+      "tags": [],
+      "reactions": [],
+      "reactionsSyncedAt": "2026-11-22T21:25:30.000Z",
+      "id": 880002,
+      "published_at": "2026-11-22T21:25:30.000Z",
+      "deleted_at": null,
+      "is_priority": false,
+      "is_draft": false
+    }
+  ],
+  "maxPostIdViewed": 880003,
+  "refreshed_at": "2026-11-28T08:00:00.000Z",
+  "query": { "id": 700002 },
+  "participantProfiles": {
+    "character_profile_id": 360002,
+    "group_profile_id": 363431,
+    "character_profile": {
+      "id": 360002,
+      "persona_id": 120002,
+      "name": "Quillon",
+      "class": { "id": 1, "name": "Warrior", "slug": "warrior" },
+      "race": { "id": 3, "name": "Dwarf", "slug": "dwarf", "faction": "alliance" },
+      "faction": "alliance",
+      "level": 90,
+      "spec": { "id": 71, "name": "Arms", "slug": "arms" },
+      "path": "/characters/eu/tarren-mill/Quillon",
+      "realm": {
+        "id": 719,
+        "connectedRealmId": 300,
+        "wowRealmId": 1306,
+        "wowConnectedRealmId": 1084,
+        "name": "Tarren Mill",
+        "altName": null,
+        "slug": "tarren-mill",
+        "altSlug": "tarren-mill",
+        "locale": "en_GB",
+        "isConnected": true,
+        "realmType": "live"
+      },
+      "region": { "name": "Europe - English", "slug": "eu", "short_name": "EU EN" },
+      "flags": 0
+    }
+  }
+}

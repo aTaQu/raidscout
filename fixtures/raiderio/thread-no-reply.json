@@ -1,0 +1,63 @@
+{
+  "thread": {
+    "id": 700001,
+    "slug": "requested-raiding-application-for-tinwright",
+    "subject": "Requested raiding application for Tinwright",
+    "type": "recruitment",
+    "is_locked": false,
+    "closed_by": null,
+    "closed_at": null
+  },
+  "recipients": [
+    { "entityType": "group", "id": 999001, "name": "Testguild", "yourself": true },
+    { "entityType": "user", "id": 51001, "name": "Tinwright", "yourself": false }
+  ],
+  "posts": [
+    {
+      "content": "Heyo we are a daytime raiding guild looking to expand our roster.",
+      "author": "testofficer",
+      "authorAvatar": null,
+      "tags": [],
+      "reactions": [],
+      "reactionsSyncedAt": "2026-11-22T21:23:48.000Z",
+      "id": 880001,
+      "published_at": "2026-11-22T21:23:48.000Z",
+      "deleted_at": null,
+      "is_priority": false,
+      "is_draft": false
+    }
+  ],
+  "maxPostIdViewed": 880001,
+  "refreshed_at": "2026-11-28T08:00:00.000Z",
+  "query": { "id": 700001 },
+  "participantProfiles": {
+    "character_profile_id": 360001,
+    "group_profile_id": 363431,
+    "character_profile": {
+      "id": 360001,
+      "persona_id": 120001,
+      "name": "Tinwright",
+      "class": { "id": 5, "name": "Priest", "slug": "priest" },
+      "race": { "id": 1, "name": "Human", "slug": "human", "faction": "alliance" },
+      "faction": "alliance",
+      "level": 90,
+      "spec": { "id": 256, "name": "Discipline", "slug": "discipline" },
+      "path": "/characters/eu/kazzak/Tinwright",
+      "realm": {
+        "id": 701,
+        "connectedRealmId": 301,
+        "wowRealmId": 1301,
+        "wowConnectedRealmId": 1081,
+        "name": "Kazzak",
+        "altName": null,
+        "slug": "kazzak",
+        "altSlug": "kazzak",
+        "locale": "en_GB",
+        "isConnected": true,
+        "realmType": "live"
+      },
+      "region": { "name": "Europe - English", "slug": "eu", "short_name": "EU EN" },
+      "flags": 0
+    }
+  }
+}

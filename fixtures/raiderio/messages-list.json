@@ -1,0 +1,63 @@
+{
+  "threads": [
+    {
+      "id": 700001,
+      "author_user_id": 4242,
+      "slug": null,
+      "subject": "Requested raiding application for Tinwright",
+      "type": "recruitment",
+      "is_locked": false,
+      "closed_at": null,
+      "closed_by": null,
+      "created_at": "2026-11-22T21:22:08.000Z",
+      "updated_at": "2026-11-22T21:22:08.000Z",
+      "deleted_at": null,
+      "initialPostContent": "Heyo we are a daytime raiding guild looking to expand our roster.",
+      "unread": 0,
+      "threadRecipients": [
+        { "entityType": "group", "id": 999001, "relation": "author", "name": "Testguild" },
+        { "entityType": "user", "id": 51001, "relation": "recipient", "name": "Tinwright" }
+      ],
+      "targetRecipient": "Tinwright"
+    },
+    {
+      "id": 700002,
+      "author_user_id": 4242,
+      "slug": null,
+      "subject": "Requested raiding application for Quillon",
+      "type": "recruitment",
+      "is_locked": false,
+      "closed_at": "2026-11-24T18:56:49.000Z",
+      "closed_by": 51002,
+      "created_at": "2026-11-22T21:25:00.000Z",
+      "updated_at": "2026-11-23T09:10:00.000Z",
+      "deleted_at": null,
+      "initialPostContent": "Heyo we are a daytime raiding guild looking to expand our roster.",
+      "unread": 0,
+      "threadRecipients": [
+        { "entityType": "group", "id": 999001, "relation": "author", "name": "Testguild" },
+        { "entityType": "user", "id": 51002, "relation": "recipient", "name": "Quillon" }
+      ],
+      "targetRecipient": "Quillon"
+    },
+    {
+      "id": 700003,
+      "author_user_id": 4242,
+      "slug": null,
+      "subject": "Mythic+ team chat",
+      "type": "group",
+      "is_locked": false,
+      "closed_at": null,
+      "closed_by": null,
+      "created_at": "2026-11-01T10:00:00.000Z",
+      "updated_at": "2026-11-01T10:00:00.000Z",
+      "deleted_at": null,
+      "initialPostContent": "Keys tonight?",
+      "unread": 0,
+      "threadRecipients": [
+        { "entityType": "group", "id": 999001, "relation": "author", "name": "Testguild" }
+      ],
+      "targetRecipient": "Testguild"
+    }
+  ]
+}

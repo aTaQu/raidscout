@@ -1,0 +1,25 @@
+# OS / editor cruft
+.DS_Store
+Thumbs.db
+*.swp
+.idea/
+.vscode/
+
+# Secrets
+.env
+
+# Node
+node_modules/
+dist/
+
+# The candidate ledger: contains other people's contact details. Never committed.
+*.sqlite
+*.sqlite-journal
+data/
+
+# Cached API responses and generated portfolios
+.cache/
+out/
+
+# Run logs
+*.log
