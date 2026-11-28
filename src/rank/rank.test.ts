@@ -195,6 +195,40 @@ describe("reasons", () => {
 });
 
 describe("draftable", () => {
+  it("never drafts for someone a human passed on", () => {
+    // Regression: grouping is computed from facts alone, so a blacklisted player still ranks as
+    // "ready" — they are still a schedule-matched healer. A real sweep wrote Zaloo a draft after
+    // Zaloo had been explicitly blacklisted.
+    const ranked = rankCandidates(
+      [candidate({ name: "Zaloo", className: "Priest", role: "healer" })],
+      {
+        ...opts,
+        stateOf: () => "passed",
+      },
+    );
+
+    expect(ranked[0]?.group).toBe("ready");
+    expect(draftable(ranked)).toEqual([]);
+  });
+
+  it("never drafts for someone already in a conversation", () => {
+    for (const state of ["contacted", "replied", "trial", "joined"] as const) {
+      const ranked = rankCandidates(
+        [candidate({ name: "Known", className: "Priest", role: "healer" })],
+        { ...opts, stateOf: () => state },
+      );
+      expect(draftable(ranked), `state ${state}`).toEqual([]);
+    }
+  });
+
+  it("still drafts for a shortlisted candidate, which is a yes rather than a decision to stop", () => {
+    const ranked = rankCandidates(
+      [candidate({ name: "Picked", className: "Priest", role: "healer" })],
+      { ...opts, stateOf: () => "shortlisted" },
+    );
+    expect(draftable(ranked)).toHaveLength(1);
+  });
+
   it("offers only ready candidates nobody has written to", () => {
     const ranked = rankCandidates(
       [

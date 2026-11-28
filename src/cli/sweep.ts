@@ -122,6 +122,7 @@ async function main(): Promise<void> {
       guild: SUBSTITUTE,
       now,
       lastContactedAt: (facts) => ledger.lastContactedAt(candidateKey(facts.identity)),
+      stateOf: (facts) => ledger.get(candidateKey(facts.identity))?.state ?? null,
     });
 
     const date = now.toISOString().slice(0, 10);

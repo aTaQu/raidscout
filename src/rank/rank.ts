@@ -8,6 +8,7 @@
 
 import type { GuildConfig, RosterNeed } from "../config/guild.js";
 import { matchNeed } from "../config/guild.js";
+import type { CandidateState } from "../ledger/ledger.js";
 import type { CandidateFacts } from "../sources/types.js";
 import type { ScheduleFit } from "./schedule-fit.js";
 import { scheduleFit } from "./schedule-fit.js";
@@ -33,6 +34,8 @@ export interface RankedCandidate {
   readonly group: Group;
   /** Already contacted, with the date, where the ledger knows. */
   readonly contactedAt: Date | null;
+  /** What the ledger says about them, if anything. `passed` here means a human said no. */
+  readonly state: CandidateState | null;
   readonly reasons: readonly string[];
   readonly quality: number;
 }
@@ -41,6 +44,8 @@ export interface RankOptions {
   readonly guild: GuildConfig;
   /** Lookup into the ledger. Returns null for someone never contacted. */
   readonly lastContactedAt?: (facts: CandidateFacts) => Date | null;
+  /** Lookup into the ledger. Returns null for someone the ledger has never seen. */
+  readonly stateOf?: (facts: CandidateFacts) => CandidateState | null;
   readonly now?: Date;
 }
 
@@ -117,11 +122,13 @@ export function rankCandidates(
 ): RankedCandidate[] {
   const now = options.now ?? new Date();
   const lookup = options.lastContactedAt ?? (() => null);
+  const stateLookup = options.stateOf ?? (() => null);
 
   const ranked = candidates.map<RankedCandidate>((facts) => {
     const fit = scheduleFit(facts.schedule, options.guild.raid);
     const need = matchNeed(options.guild, facts.className, facts.role);
     const contactedAt = lookup(facts);
+    const state = stateLookup(facts);
 
     const group: Group =
       fit.verdict === "mismatch"
@@ -138,6 +145,7 @@ export function rankCandidates(
       need,
       group,
       contactedAt,
+      state,
       quality: qualityScore(facts),
       reasons: buildReasons(facts, fit, need, options.guild, contactedAt, now),
     };
@@ -156,7 +164,22 @@ export function rankCandidates(
   });
 }
 
-/** Candidates worth drafting a message to: in play, and not already in a conversation. */
+/** States that mean a human has already decided, so no draft should ever be written. */
+const SETTLED: readonly CandidateState[] = ["passed", "joined", "contacted", "replied", "trial"];
+
+/**
+ * Candidates worth drafting a message to.
+ *
+ * Three conditions, and the third is the one that bites: schedule-confirmed, never contacted, and
+ * **not already settled in the ledger**. Grouping is computed from a candidate's facts alone, so a
+ * blacklisted player still ranks as "ready" — they are, after all, still a schedule-matched healer.
+ * Without this filter the next sweep writes them a friendly note.
+ */
 export function draftable(ranked: readonly RankedCandidate[]): RankedCandidate[] {
-  return ranked.filter((r) => r.group === "ready" && r.contactedAt === null);
+  return ranked.filter(
+    (r) =>
+      r.group === "ready" &&
+      r.contactedAt === null &&
+      (r.state === null || !SETTLED.includes(r.state)),
+  );
 }
