@@ -167,6 +167,29 @@ export function rankCandidates(
 /** States that mean a human has already decided, so no draft should ever be written. */
 const SETTLED: readonly CandidateState[] = ["passed", "joined", "contacted", "replied", "trial"];
 
+/** States where the answer is final: the candidate should not appear in a sweep again at all. */
+const CLOSED: readonly CandidateState[] = ["passed", "joined"];
+
+/**
+ * Split off candidates whose story is over.
+ *
+ * Someone passed on is not a weak candidate to be ranked low — they are a decision already made,
+ * and putting them back on the page invites making it twice. They come out of the list entirely.
+ * The count is kept so a sweep can say how many it hid rather than quietly shrinking.
+ */
+export function partitionDecided(ranked: readonly RankedCandidate[]): {
+  visible: RankedCandidate[];
+  hidden: RankedCandidate[];
+} {
+  const visible: RankedCandidate[] = [];
+  const hidden: RankedCandidate[] = [];
+  for (const candidate of ranked) {
+    if (candidate.state !== null && CLOSED.includes(candidate.state)) hidden.push(candidate);
+    else visible.push(candidate);
+  }
+  return { visible, hidden };
+}
+
 /**
  * Candidates worth drafting a message to.
  *

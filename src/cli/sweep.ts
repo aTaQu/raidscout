@@ -17,7 +17,7 @@ import { Ledger } from "../ledger/ledger.js";
 import { draftAll, renderQueue } from "../outreach/draft.js";
 import { renderThreadCheck, threadCheckList } from "../outreach/thread-check.js";
 import { renderPortfolio } from "../portfolio/render.js";
-import { draftable, rankCandidates } from "../rank/rank.js";
+import { draftable, partitionDecided, rankCandidates } from "../rank/rank.js";
 import { candidatesFromFeed } from "../sources/discord/feed.js";
 import { candidatesFromSearch } from "../sources/raiderio/search.js";
 import type { CandidateFacts } from "../sources/types.js";
@@ -125,11 +125,23 @@ async function main(): Promise<void> {
       stateOf: (facts) => ledger.get(candidateKey(facts.identity))?.state ?? null,
     });
 
+    const { visible, hidden } = partitionDecided(ranked);
+    if (hidden.length > 0) {
+      const names = hidden.map((h) => h.facts.displayName).join(", ");
+      console.log(`hidden:    ${hidden.length} already decided (${names})`);
+      caveats.push(
+        `${hidden.length} candidate(s) hidden because you already decided on them: ${names}.`,
+      );
+    }
+
     const date = now.toISOString().slice(0, 10);
     const portfolioPath = join(outDir, `sweep-${date}.html`);
-    write(portfolioPath, renderPortfolio(ranked, { guild: SUBSTITUTE, generatedAt: now, caveats }));
+    write(
+      portfolioPath,
+      renderPortfolio(visible, { guild: SUBSTITUTE, generatedAt: now, caveats }),
+    );
 
-    const toDraft = draftable(ranked);
+    const toDraft = draftable(visible);
     const queuePath = join(outDir, `send-queue-${date}.md`);
     write(queuePath, renderQueue(draftAll(toDraft, SUBSTITUTE), SUBSTITUTE));
 

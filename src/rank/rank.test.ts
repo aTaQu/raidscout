@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { SUBSTITUTE } from "../config/guild.js";
 import type { CandidateFacts } from "../sources/types.js";
-import { draftable, qualityScore, rankCandidates } from "./rank.js";
+import { draftable, partitionDecided, qualityScore, rankCandidates } from "./rank.js";
 
 const NOW = new Date("2026-11-28T12:00:00.000Z");
 
@@ -191,6 +191,42 @@ describe("reasons", () => {
       lastContactedAt: () => new Date("2026-10-25T22:49:29.000Z"),
     });
     expect(top?.reasons.join(" | ")).toContain("already contacted 2026-10-25");
+  });
+});
+
+describe("partitionDecided", () => {
+  it("hides a candidate who was passed on", () => {
+    const ranked = rankCandidates(
+      [candidate({ name: "Zaloo", className: "Priest", role: "healer" })],
+      { ...opts, stateOf: () => "passed" },
+    );
+    const { visible, hidden } = partitionDecided(ranked);
+
+    expect(visible).toEqual([]);
+    expect(hidden.map((h) => h.facts.displayName)).toEqual(["Zaloo"]);
+  });
+
+  it("hides someone who already joined", () => {
+    const ranked = rankCandidates([candidate({ name: "Member", role: "healer" })], {
+      ...opts,
+      stateOf: () => "joined",
+    });
+    expect(partitionDecided(ranked).visible).toEqual([]);
+  });
+
+  it("keeps someone mid-conversation, since that is not a closed answer", () => {
+    for (const state of ["contacted", "replied", "trial", "shortlisted", "seen"] as const) {
+      const ranked = rankCandidates([candidate({ name: "Open", role: "healer" })], {
+        ...opts,
+        stateOf: () => state,
+      });
+      expect(partitionDecided(ranked).visible, `state ${state}`).toHaveLength(1);
+    }
+  });
+
+  it("keeps a candidate the ledger has never seen", () => {
+    const ranked = rankCandidates([candidate({ name: "New", role: "healer" })], opts);
+    expect(partitionDecided(ranked).visible).toHaveLength(1);
   });
 });
 
