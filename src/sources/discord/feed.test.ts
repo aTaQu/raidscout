@@ -49,7 +49,12 @@ describe("roleFromSpec", () => {
 describe("candidatesFromFeed", () => {
   it("reads every distinct card and skips bot chatter", () => {
     const found = candidatesFromFeed(TEXT, OPTS);
-    expect(found.map((c) => c.displayName)).toEqual(["Thistlebrook", "Ombrelune", "Brackenfel"]);
+    expect(found.map((c) => c.displayName)).toEqual([
+      "Thistlebrook",
+      "Ombrelune",
+      "Brackenfel",
+      "Larkspur",
+    ]);
   });
 
   it("does not list the same player twice when they repost", () => {
@@ -83,6 +88,19 @@ describe("candidatesFromFeed", () => {
     const [first] = candidatesFromFeed(TEXT, OPTS);
     expect(first?.contacts).toEqual([{ kind: "discord", value: "thistle5617" }]);
     expect(first?.aliases).toEqual([{ kind: "discord", value: "thistle5617" }]);
+  });
+
+  it("reads a bio that runs over several lines", () => {
+    // Regression: players routinely put the account name on one line and the handle on the next.
+    // Reading only the first line lost the handle and made the candidate look unreachable.
+    const larkspur = candidatesFromFeed(TEXT, OPTS).find((c) => c.displayName === "Larkspur");
+    expect(larkspur?.bio).toBe("Acc: Larkspur#2258 Discord: larkspur");
+    expect(larkspur?.contacts).toEqual([{ kind: "discord", value: "larkspur" }]);
+  });
+
+  it("stops the bio at External Sites rather than swallowing the links", () => {
+    const larkspur = candidatesFromFeed(TEXT, OPTS).find((c) => c.displayName === "Larkspur");
+    expect(larkspur?.bio).not.toContain("Armory");
   });
 
   it("leaves contacts empty when the card carries no bio", () => {

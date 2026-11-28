@@ -94,8 +94,17 @@ export function candidatesFromFeed(text: string, options: FeedParseOptions): Can
         mythicKills = prog[4] === "M" ? Number(prog[2]) : 0;
         continue;
       }
+      // The bio runs to "External Sites", not to the end of one line. Players routinely put the
+      // handle on its own line under an account name ("Acc: Someone#2258" / "Discord: someone"),
+      // so reading only the first line silently loses the contact.
       if (line === "Bio:") {
-        bio = (lines[j + 1] ?? "").trim() || null;
+        const body: string[] = [];
+        for (let k = j + 1; k < lines.length; k += 1) {
+          const next = lines[k] as string;
+          if (next === "External Sites" || HEADER.test(next)) break;
+          body.push(next);
+        }
+        bio = body.join(" ").trim() || null;
       }
     }
 
