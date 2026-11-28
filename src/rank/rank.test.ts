@@ -20,6 +20,8 @@ function candidate(over: Partial<CandidateFacts> & { name: string }): CandidateF
     raidProgress: null,
     mythicKills: null,
     parsePercentile: null,
+    heroicParse: null,
+    mythicParse: null,
     schedule: { kind: "venue-filtered", venue: "raiderio" },
     contacts: [],
     aliases: [],

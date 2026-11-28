@@ -105,6 +105,8 @@ export function candidatesFromSearch(payload: unknown, seenAt: Date): CandidateF
       raidProgress: null,
       mythicKills: null,
       parsePercentile: null,
+      heroicParse: null,
+      mythicParse: null,
       // The search runs the guild's saved schedule as a server-side filter, so a result is
       // already availability-matched. This is the one venue that hands us that for free.
       schedule: { kind: "venue-filtered", venue: "raiderio" },

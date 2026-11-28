@@ -137,6 +137,8 @@ export function candidatesFromFeed(text: string, options: FeedParseOptions): Can
       raidProgress,
       mythicKills,
       parsePercentile: null,
+      heroicParse: null,
+      mythicParse: null,
       // The feed itself never filters on schedule, but players often write their raid times into
       // the bio. Reading them turns an "ask them" into a decision for free.
       schedule: availabilityFromText(bio),

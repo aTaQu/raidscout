@@ -16,6 +16,8 @@ const BASE: CandidateFacts = {
   raidProgress: "6/8 M",
   mythicKills: 6,
   parsePercentile: null,
+  heroicParse: null,
+  mythicParse: null,
   schedule: { kind: "unknown" },
   contacts: [],
   aliases: [],

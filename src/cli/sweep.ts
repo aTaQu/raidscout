@@ -12,6 +12,7 @@ import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { SUBSTITUTE } from "../config/guild.js";
 import { enrichAll } from "../enrich/raiderio.js";
+import { enrichWithParses, fetchToken } from "../enrich/warcraftlogs.js";
 import { candidateKey } from "../identity/identity.js";
 import { Ledger } from "../ledger/ledger.js";
 import { draftAll, renderQueue } from "../outreach/draft.js";
@@ -35,6 +36,12 @@ function write(path: string, body: string): void {
 }
 
 async function main(): Promise<void> {
+  try {
+    process.loadEnvFile(".env");
+  } catch {
+    // No .env is fine: the sweep still runs, and says in its caveats what it could not fetch.
+  }
+
   const raiderioFile = flag("raiderio");
   const discordFile = flag("discord");
   const outDir = flag("out") ?? "data";
@@ -98,8 +105,30 @@ async function main(): Promise<void> {
         `Could not enrich ${result.failed.length}: ${result.failed.map((f) => `${f.name} (${f.reason})`).join(", ")}.`,
       );
     }
+    const wclId = process.env.WCL_CLIENT_ID;
+    const wclSecret = process.env.WCL_CLIENT_SECRET;
+    if (wclId === undefined || wclSecret === undefined || wclId === "" || wclSecret === "") {
+      caveats.push("No Warcraft Logs credentials in .env, so nobody has parse percentiles.");
+    } else {
+      console.log(`fetching parses for ${candidates.length} from Warcraft Logs...`);
+      const token = await fetchToken(wclId, wclSecret);
+      const parsed = await enrichWithParses(candidates, { token });
+      candidates = parsed.enriched;
+      const unlogged = parsed.failed.filter((f) => f.reason === "no logs for this tier");
+      if (unlogged.length > 0) {
+        caveats.push(
+          `${unlogged.length} candidate(s) have no logged kills this tier, so no parse to judge them on.`,
+        );
+      }
+      const broken = parsed.failed.filter((f) => f.reason !== "no logs for this tier");
+      if (broken.length > 0) {
+        caveats.push(
+          `Parse lookup failed for ${broken.length}: ${broken.map((f) => `${f.name} (${f.reason})`).join(", ")}.`,
+        );
+      }
+    }
   } else {
-    caveats.push("Enrichment skipped, so class and item level are only as good as the venue's.");
+    caveats.push("Enrichment skipped, so class, item level and parses are the venue's own.");
   }
 
   const ledger = await Ledger.open(ledgerPath);

@@ -21,6 +21,8 @@ function facts(over: Partial<CandidateFacts> & { name: string }): CandidateFacts
     raidProgress: null,
     mythicKills: null,
     parsePercentile: null,
+    heroicParse: null,
+    mythicParse: null,
     schedule: { kind: "venue-filtered", venue: "raiderio" },
     contacts: [{ kind: "discord", value: "someone" }],
     aliases: [],

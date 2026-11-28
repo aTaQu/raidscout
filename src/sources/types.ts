@@ -55,8 +55,12 @@ export interface CandidateFacts {
   readonly raidProgress: string | null;
   /** Mythic bosses killed in the current tier, where the venue gave a number. */
   readonly mythicKills: number | null;
-  /** Best historical parse percentile, where the venue gave one. */
+  /** Best historical parse percentile — the strongest of the two below, or a venue's own figure. */
   readonly parsePercentile: number | null;
+  /** Best Heroic parse percentile for the current tier, from Warcraft Logs. */
+  readonly heroicParse: number | null;
+  /** Best Mythic parse percentile for the current tier. The one that actually counts. */
+  readonly mythicParse: number | null;
 
   readonly schedule: ScheduleEvidence;
   readonly contacts: readonly ContactPoint[];
