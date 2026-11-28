@@ -73,6 +73,10 @@ export function candidatesFromSearch(payload: unknown, seenAt: Date): CandidateF
 
     const aliases: Alias[] = [];
     const contacts: ContactPoint[] = [];
+
+    // A handle in the caption is a bonus, not the route. Raider.IO has its own messaging, reached
+    // from the character's page, and that is how every conversation in the backfill was started.
+    // Listing the handle first keeps a direct Discord contact ahead of the slower on-site thread.
     if (caption !== null) {
       const handle = discordHandleFromCaption(caption);
       if (handle !== null) {
@@ -80,6 +84,10 @@ export function candidatesFromSearch(payload: unknown, seenAt: Date): CandidateF
         contacts.push({ kind: "discord", value: handle.value });
       }
     }
+    contacts.push({
+      kind: "raiderio",
+      value: `https://raiderio.com/characters/${region}/${d.realm.slug}/${encodeURIComponent(d.name)}`,
+    });
 
     const published = profile?.published_at ?? null;
 

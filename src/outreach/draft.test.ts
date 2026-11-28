@@ -87,7 +87,7 @@ describe("draftMessage", () => {
 
   it("carries the contact route", () => {
     const d = draftMessage(rank(facts({ name: "Thistlebrook" })), SUBSTITUTE);
-    expect(d.via).toBe("discord: someone");
+    expect(d.via).toBe("Discord: someone");
   });
 
   it("reports no route rather than inventing one", () => {
@@ -102,12 +102,32 @@ describe("renderQueue", () => {
     expect(queue).toContain("Nothing has been sent");
   });
 
-  it("flags a draft with nowhere to send it", () => {
+  it("tells you where to look when the advert carried no handle", () => {
     const queue = renderQueue(
       draftAll([rank(facts({ name: "Silent", contacts: [] }))], SUBSTITUTE),
       SUBSTITUTE,
     );
-    expect(queue).toContain("No contact details");
+    expect(queue).toContain("open their post in the source channel");
+  });
+
+  it("names Raider.IO messaging as the route when that is all there is", () => {
+    const queue = renderQueue(
+      draftAll(
+        [
+          rank(
+            facts({
+              name: "Quiet",
+              contacts: [
+                { kind: "raiderio", value: "https://raiderio.com/characters/eu/kazzak/Quiet" },
+              ],
+            }),
+          ),
+        ],
+        SUBSTITUTE,
+      ),
+      SUBSTITUTE,
+    );
+    expect(queue).toContain("Raider.IO message — https://raiderio.com/characters/eu/kazzak/Quiet");
   });
 
   it("handles an empty queue", () => {

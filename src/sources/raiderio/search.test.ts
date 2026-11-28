@@ -36,14 +36,25 @@ describe("candidatesFromSearch", () => {
     }
   });
 
-  it("lifts a Discord handle out of the caption", () => {
+  it("lifts a Discord handle out of the caption and puts it first", () => {
     const [first] = candidatesFromSearch(PAYLOAD, SEEN);
-    expect(first?.contacts).toEqual([{ kind: "discord", value: "thistle5617" }]);
+    expect(first?.contacts[0]).toEqual({ kind: "discord", value: "thistle5617" });
   });
 
-  it("leaves contacts empty when the caption holds no handle", () => {
+  it("always offers Raider.IO's own messaging, which is how the venue is contacted", () => {
+    // Every conversation in the backfill was a Raider.IO message thread. A candidate from this
+    // venue is never unreachable, even with an empty caption.
+    for (const candidate of candidatesFromSearch(PAYLOAD, SEEN)) {
+      const site = candidate.contacts.find((c) => c.kind === "raiderio");
+      expect(site?.value).toContain("raiderio.com/characters/eu/");
+    }
+  });
+
+  it("still reaches a candidate whose caption holds no handle", () => {
     const second = candidatesFromSearch(PAYLOAD, SEEN)[1];
-    expect(second?.contacts).toEqual([]);
+    expect(second?.contacts).toEqual([
+      { kind: "raiderio", value: "https://raiderio.com/characters/eu/kazzak/Brackenfel" },
+    ]);
     expect(second?.bio).toBe("Old warrior, multiple CE since Shadowlands");
   });
 

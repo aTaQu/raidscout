@@ -30,7 +30,12 @@ export type ScheduleEvidence =
   | { readonly kind: "unknown" };
 
 export interface ContactPoint {
-  readonly kind: "discord" | "battlenet" | "email" | "in-game" | "other";
+  /**
+   * `raiderio` means the venue's own message thread rather than a handle. It is always available
+   * for a candidate found through Raider.IO, and it is how every conversation in the backfill was
+   * started — so a Raider.IO candidate is never unreachable, even with an empty caption.
+   */
+  readonly kind: "discord" | "battlenet" | "email" | "in-game" | "raiderio" | "other";
   readonly value: string;
 }
 

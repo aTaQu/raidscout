@@ -13,6 +13,7 @@
 import type { GuildConfig } from "../config/guild.js";
 import { raidWindowLabel } from "../config/guild.js";
 import type { RankedCandidate } from "../rank/rank.js";
+import type { ContactPoint } from "../sources/types.js";
 
 export interface Draft {
   readonly to: string;
@@ -72,9 +73,26 @@ export function draftMessage(candidate: RankedCandidate, guild: GuildConfig): Dr
 
   return {
     to: candidate.facts.displayName,
-    via: contact === null ? null : `${contact.kind}: ${contact.value}`,
+    via: contact === null ? null : contactLabel(contact),
     body: lines.join("\n"),
   };
+}
+
+function contactLabel(contact: ContactPoint): string {
+  switch (contact.kind) {
+    case "raiderio":
+      return `Raider.IO message — ${contact.value}`;
+    case "discord":
+      return `Discord: ${contact.value}`;
+    case "battlenet":
+      return `Battle.net: ${contact.value}`;
+    case "email":
+      return `email: ${contact.value}`;
+    case "in-game":
+      return `in-game mail: ${contact.value}`;
+    default:
+      return contact.value;
+  }
 }
 
 export function draftAll(candidates: readonly RankedCandidate[], guild: GuildConfig): Draft[] {
@@ -88,7 +106,7 @@ export function renderQueue(drafts: readonly Draft[], guild: GuildConfig): strin
   const blocks = drafts.map((d) => {
     const via =
       d.via === null
-        ? "**No contact details — find them on the venue first.**"
+        ? "**No handle on their advert — open their post in the source channel and DM them there.**"
         : `Send via **${d.via}**`;
     return `## ${d.to}\n\n${via}\n\n\`\`\`\n${d.body}\n\`\`\`\n`;
   });
