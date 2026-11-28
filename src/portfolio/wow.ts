@@ -74,15 +74,21 @@ export function parseBand(value: number | null): ParseBand | null {
 }
 
 /**
- * Fetch the class icons a sweep actually mentions into `<outDir>/icons/`, and return the
- * class-to-filename map the renderer uses. Cached between runs; a class whose icon will not
- * download is simply left out and renders as a colour swatch instead.
+ * Fetch the class icons a sweep mentions and return a class-to-data-URI map.
+ *
+ * `raidlog` keeps its spell icons as files beside the deck, which suits a Slidev deck served from
+ * a folder. A sweep portfolio is a single file that gets mailed, dropped in a chat, or previewed
+ * somewhere that never receives the sibling folder — so the bytes are inlined instead. The jpgs
+ * are still cached under `<outDir>/icons/` so repeat sweeps do not refetch.
+ *
+ * A class whose icon will not download is left out and renders as a colour swatch: an icon is
+ * decoration and must never fail a sweep.
  */
 export async function collectClassIcons(
   classNames: Iterable<string | null>,
   outDir: string,
 ): Promise<Record<string, string>> {
-  const { access, mkdir, writeFile } = await import("node:fs/promises");
+  const { mkdir, readFile, writeFile } = await import("node:fs/promises");
   const { join } = await import("node:path");
 
   const wanted = new Map<string, string>();
@@ -98,25 +104,25 @@ export async function collectClassIcons(
   const icons: Record<string, string> = {};
   for (const [name, icon] of wanted) {
     const file = join(dir, `${icon}.jpg`);
-    icons[name] = icon;
+    let bytes: Buffer | null = null;
+
     try {
-      await access(file);
-      continue;
+      bytes = await readFile(file);
     } catch {
-      // not cached yet
-    }
-    try {
-      const response = await fetch(`https://wow.zamimg.com/images/wow/icons/medium/${icon}.jpg`, {
-        headers: { "User-Agent": "raidscout/1.0" },
-      });
-      if (!response.ok) {
-        delete icons[name];
-        continue;
+      try {
+        const response = await fetch(`https://wow.zamimg.com/images/wow/icons/medium/${icon}.jpg`, {
+          headers: { "User-Agent": "raidscout/1.0" },
+        });
+        if (response.ok) {
+          bytes = Buffer.from(await response.arrayBuffer());
+          await writeFile(file, bytes);
+        }
+      } catch {
+        bytes = null;
       }
-      await writeFile(file, Buffer.from(await response.arrayBuffer()));
-    } catch {
-      delete icons[name];
     }
+
+    if (bytes !== null) icons[name] = `data:image/jpeg;base64,${bytes.toString("base64")}`;
   }
 
   return icons;

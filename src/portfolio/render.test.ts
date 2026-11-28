@@ -99,9 +99,42 @@ describe("renderPortfolio", () => {
     expect(html).toContain("&lt;img src=x");
   });
 
-  it("escapes a hostile character name in the radio group too", () => {
+  it("escapes a hostile character name in the button labels too", () => {
     const html = page([facts({ name: 'Bad"Name' })]);
-    expect(html).not.toContain('name="d-Bad"Name"');
+    expect(html).not.toContain('aria-label="Accept Bad"Name"');
+    expect(html).toContain("Bad&quot;Name");
+  });
+
+  it("offers a tick and a cross per candidate", () => {
+    const html = page([facts({ name: "Pickme" })]);
+    expect(html).toContain('data-v="accept"');
+    expect(html).toContain('data-v="pass"');
+  });
+
+  it("is dark, because class colours and parse bands are drawn for a dark background", () => {
+    expect(page([facts({ name: "A" })])).toContain("color-scheme:dark");
+  });
+
+  it("inlines the class icon so the file travels on its own", () => {
+    const html = renderPortfolio(
+      rankCandidates([facts({ name: "Iconic", className: "Mage" })], {
+        guild: SUBSTITUTE,
+        now: NOW,
+      }),
+      {
+        guild: SUBSTITUTE,
+        generatedAt: NOW,
+        icons: { Mage: "data:image/jpeg;base64,AAAA" },
+      },
+    );
+    expect(html).toContain('src="data:image/jpeg;base64,AAAA"');
+    expect(html).not.toContain("./icons/");
+  });
+
+  it("falls back to a class-coloured swatch when no icon was fetched", () => {
+    const html = page([facts({ name: "Plain", className: "Warlock" })]);
+    expect(html).toContain("#8788EE");
+    expect(html).not.toContain('<img class="swatch"');
   });
 
   it("shows caveats so the gaps are not invisible", () => {

@@ -57,7 +57,7 @@ function card(candidate: RankedCandidate, icons: Record<string, string>): string
   const badge =
     icon === undefined
       ? `<span class="swatch" style="background:${colour ?? "#555"}"></span>`
-      : `<img class="swatch" src="./icons/${icon}.jpg" alt="" width="24" height="24">`;
+      : `<img class="swatch" src="${icon}" alt="" width="26" height="26">`;
 
   const spec = [f.spec, f.className].filter((v) => v !== null).join(" ");
   const meta = [
@@ -87,8 +87,8 @@ function card(candidate: RankedCandidate, icons: Record<string, string>): string
 <p class="contact">${contactLine(candidate)}</p>
 ${f.bio === null ? "" : `<blockquote>${escapeHtml(f.bio)}</blockquote>`}
 <div class="actions">
-<label><input type="radio" name="d-${escapeHtml(f.displayName)}" value="accept"> accept</label>
-<label><input type="radio" name="d-${escapeHtml(f.displayName)}" value="pass"> pass</label>
+<button class="mark ok" data-v="accept" aria-label="Accept ${escapeHtml(f.displayName)}">&#10003;</button>
+<button class="mark no" data-v="pass" aria-label="Pass on ${escapeHtml(f.displayName)}">&#10007;</button>
 </div>
 </article>`;
 }
@@ -138,30 +138,41 @@ ${members.map((m) => card(m, icons)).join("\n")}</section>`;
 <html lang="en"><head><meta charset="utf-8">
 <title>${escapeHtml(guild.name)} recruiting sweep — ${date}</title>
 <style>
-:root{color-scheme:light dark}
-body{font:16px/1.6 system-ui,sans-serif;max-width:50rem;margin:2rem auto;padding:0 1rem}
-h1{font-size:1.5rem;margin:0 0 .25rem}
-h2{font-size:1.1rem;margin:2rem 0 .25rem;font-weight:500}
+/* Dark by design: these are WoW class colours and Warcraft Logs parse bands, which are drawn
+   for a dark background. Bright green and Priest white are invisible on white. */
+:root{color-scheme:dark}
+body{font:16px/1.6 system-ui,sans-serif;max-width:52rem;margin:2rem auto;padding:0 1rem;
+background:#131316;color:#e8e6e3}
+h1{font-size:1.5rem;margin:0 0 .25rem;color:#fff}
+h2{font-size:1.1rem;margin:2rem 0 .25rem;font-weight:500;color:#fff}
 h3{font-size:1rem;margin:0;font-weight:500}
-.sub{opacity:.7;margin:0 0 1.5rem}
-.blurb{opacity:.7;font-size:.9rem;margin:0 0 1rem}
-.count{opacity:.5;font-weight:400}
-.card{border:1px solid color-mix(in srgb,currentColor 20%,transparent);border-radius:8px;padding:.75rem 1rem;margin:.5rem 0}
+a{color:#6aa9ff}
+.sub{color:#9a978f;margin:0 0 .5rem}
+.blurb{color:#9a978f;font-size:.9rem;margin:0 0 1rem}
+.count{color:#6e6b65;font-weight:400}
+.card{border:1px solid #2a2a30;border-radius:8px;padding:.75rem 1rem;margin:.5rem 0;background:#1a1a1f}
 .card header{display:flex;align-items:center;gap:.6rem}
-.swatch{width:24px;height:24px;border-radius:4px;flex:none;display:inline-block}
+.swatch{width:26px;height:26px;border-radius:4px;flex:none;display:inline-block;border:1px solid #33333a}
 .parses{margin-left:auto;display:flex;gap:4px}
-.parse{font-family:ui-monospace,monospace;font-size:.8rem;background:#17171a;border-radius:4px;padding:3px 6px}
-.parse em{font-style:normal;opacity:.55;margin-right:3px}
+.parse{font-family:ui-monospace,monospace;font-size:.8rem;background:#0e0e11;border:1px solid #2a2a30;border-radius:4px;padding:3px 7px}
+.parse em{font-style:normal;color:#6e6b65;margin-right:4px}
 .legend{display:flex;flex-wrap:wrap;gap:5px;margin:.25rem 0 1.5rem}
-.legend span{font-family:ui-monospace,monospace;font-size:.72rem;background:#17171a;border-radius:4px;padding:3px 7px}
-.meta{opacity:.7;font-size:.85rem;margin:.25rem 0}
-.reasons{margin:.5rem 0;padding-left:1.1rem;font-size:.9rem}
+.legend span{font-family:ui-monospace,monospace;font-size:.72rem;background:#0e0e11;border:1px solid #2a2a30;border-radius:4px;padding:3px 7px}
+.meta{color:#9a978f;font-size:.85rem;margin:.3rem 0}
+.reasons{margin:.5rem 0;padding-left:1.1rem;font-size:.9rem;color:#c8c5bf}
 .contact{font-size:.9rem;margin:.5rem 0 0}
-blockquote{margin:.5rem 0 0;padding-left:.75rem;border-left:3px solid color-mix(in srgb,currentColor 25%,transparent);opacity:.8;font-size:.9rem}
-.actions{margin-top:.5rem;display:flex;gap:1rem;font-size:.9rem}
-.warn{font-size:.8rem;padding:.1rem .5rem;border-radius:4px;background:color-mix(in srgb,currentColor 12%,transparent)}
-textarea{width:100%;height:7rem;margin-top:.5rem;font-family:ui-monospace,monospace;font-size:.85rem}
-.caveats{font-size:.9rem;opacity:.8}
+code{background:#0e0e11;border:1px solid #2a2a30;border-radius:3px;padding:1px 5px;font-size:.85rem}
+blockquote{margin:.5rem 0 0;padding-left:.75rem;border-left:3px solid #3a3a42;color:#9a978f;font-size:.9rem}
+.actions{margin-top:.6rem;display:flex;gap:8px}
+.mark{width:36px;height:30px;border-radius:6px;cursor:pointer;font-size:15px;line-height:1;
+background:#0e0e11;border:1px solid #2a2a30;color:#6e6b65;transition:none}
+.mark:hover{border-color:#4a4a54}
+.mark.ok[data-on="1"]{background:#13331c;border-color:#2f7d46;color:#5ddc82}
+.mark.no[data-on="1"]{background:#331518;border-color:#8c2f38;color:#f2707c}
+.warn{font-size:.8rem;padding:.1rem .5rem;border-radius:4px;background:#3a2a12;color:#e0b063;border:1px solid #5a4420}
+textarea{width:100%;height:7rem;margin-top:.5rem;font-family:ui-monospace,monospace;font-size:.85rem;
+background:#0e0e11;color:#e8e6e3;border:1px solid #2a2a30;border-radius:6px;padding:.5rem}
+.caveats{font-size:.9rem;color:#9a978f}
 </style></head><body>
 <h1>${escapeHtml(guild.name)} — recruiting sweep</h1>
 <p class="sub">${date} &middot; ${escapeHtml(raidWindowLabel(guild.raid))} &middot; ${escapeHtml(guild.progression)} &middot; ${ranked.length} candidates</p>
@@ -172,16 +183,24 @@ ${caveats}
 <p class="blurb">Mark above, then copy this back into the conversation.</p>
 <textarea id="out" readonly></textarea></section>
 <script>
-document.addEventListener('change',function(){
+function tally(){
   var a=[],p=[];
-  document.querySelectorAll('input[type=radio]:checked').forEach(function(i){
-    var n=i.closest('.card').dataset.name;
-    (i.value==='accept'?a:p).push(n);
+  document.querySelectorAll('.mark[data-on="1"]').forEach(function(b){
+    (b.dataset.v==='accept'?a:p).push(b.closest('.card').dataset.name);
   });
   var t='';
   if(a.length)t+='accept '+a.join(', ')+'. ';
   if(p.length)t+='pass '+p.join(', ')+'.';
   document.getElementById('out').value=t||'Nothing marked yet.';
+}
+document.addEventListener('click',function(e){
+  var b=e.target.closest('.mark');
+  if(!b)return;
+  var on=b.dataset.on==='1';
+  b.closest('.actions').querySelectorAll('.mark').forEach(function(o){o.dataset.on='';});
+  b.dataset.on=on?'':'1';
+  tally();
 });
+tally();
 </script></body></html>`;
 }
