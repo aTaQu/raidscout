@@ -74,6 +74,14 @@ function parseChip(label: string, value: number | null): string {
  *
  * Shared with the pipeline page, which asks the same question of the same table.
  */
+/**
+ * A mark button's state, in both the attribute the script toggles and the one a screen reader
+ * reads. Colour alone cannot carry it: the three buttons differ only by hue when pressed.
+ */
+function pressed(on: boolean): string {
+  return on ? ' data-on="1" aria-pressed="true"' : ' aria-pressed="false"';
+}
+
 export function trailLine(trail: readonly StateChange[]): string {
   if (trail.length === 0) return "";
 
@@ -151,9 +159,9 @@ ${alts}
 ${trail}
 ${f.bio === null ? "" : `<blockquote>${escapeHtml(f.bio)}</blockquote>`}
 <div class="actions">
-<button class="mark ok" data-v="accept"${candidate.interest === "shortlisted" ? ' data-on="1"' : ""} aria-label="Accept ${escapeHtml(f.displayName)}">&#10003;</button>
-<button class="mark maybe" data-v="tentative"${candidate.interest === "tentative" ? ' data-on="1"' : ""} aria-label="Mark ${escapeHtml(f.displayName)} tentative">?</button>
-<button class="mark no" data-v="pass" aria-label="Pass on ${escapeHtml(f.displayName)}">&#10007;</button>
+<button class="mark ok" data-v="accept"${pressed(candidate.interest === "shortlisted")} aria-label="Accept ${escapeHtml(f.displayName)}">&#10003;</button>
+<button class="mark maybe" data-v="tentative"${pressed(candidate.interest === "tentative")} aria-label="Mark ${escapeHtml(f.displayName)} tentative">?</button>
+<button class="mark no" data-v="pass"${pressed(false)} aria-label="Pass on ${escapeHtml(f.displayName)}">&#10007;</button>
 </div>
 </article>`;
 }
@@ -193,9 +201,12 @@ blockquote{margin:.5rem 0 0;padding-left:.75rem;border-left:3px solid #3a3a42;co
 .mark{width:36px;height:30px;border-radius:6px;cursor:pointer;font-size:15px;line-height:1;
 background:#0e0e11;border:1px solid #2a2a30;color:#6e6b65;transition:none}
 .mark:hover{border-color:#4a4a54}
+.mark[data-on="1"]{box-shadow:0 0 0 2px #0e0e11,0 0 0 4px currentColor;font-weight:700}
 .mark.ok[data-on="1"]{background:#13331c;border-color:#2f7d46;color:#5ddc82}
 .mark.maybe[data-on="1"]{background:#352610;border-color:#99661f;color:#f0a742}
 .mark.no[data-on="1"]{background:#331518;border-color:#8c2f38;color:#f2707c}
+.inert{background:#3a2a12;border:1px solid #5a4420;color:#e0b063;border-radius:6px;
+padding:.6rem .9rem;margin:1rem 0;font-size:.9rem}
 .tag{font-size:.8rem;padding:.1rem .5rem;border-radius:4px;border:1px solid}
 .tag.tent{background:#352610;border-color:#99661f;color:#f0a742}
 .tag.short{background:#13331c;border-color:#2f7d46;color:#5ddc82}
@@ -264,6 +275,9 @@ ${members.map((m) => card(m, icons)).join("\n")}</section>`;
 <html lang="en"><head><meta charset="utf-8">
 <title>${escapeHtml(guild.name)} recruiting sweep — ${date}</title>
 <style>${PAGE_CSS}</style></head><body>
+<noscript><p class="inert">The tick, maybe and cross buttons need JavaScript, and whatever is
+showing this page is not running it — your clicks will do nothing. Save the file and open it in a
+browser.</p></noscript>
 <h1>${escapeHtml(guild.name)} — recruiting sweep</h1>
 <p class="sub">${date} &middot; ${escapeHtml(raidWindowLabel(guild.raid))} &middot; ${escapeHtml(guild.progression)} &middot; ${ranked.length} candidates</p>
 <div class="legend">${BAND_LEGEND}<span style="color:#9a9a9a">no logs</span></div>
@@ -292,8 +306,11 @@ document.addEventListener('click',function(e){
   var b=e.target.closest('.mark');
   if(!b)return;
   var on=b.dataset.on==='1';
-  b.closest('.actions').querySelectorAll('.mark').forEach(function(o){o.dataset.on='';});
+  b.closest('.actions').querySelectorAll('.mark').forEach(function(o){
+    o.dataset.on='';o.setAttribute('aria-pressed','false');
+  });
   b.dataset.on=on?'':'1';
+  b.setAttribute('aria-pressed',on?'false':'true');
   tally();
 });
 tally();

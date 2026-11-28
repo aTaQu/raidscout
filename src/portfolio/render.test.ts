@@ -270,3 +270,39 @@ describe("renderPortfolio", () => {
     expect(page([])).toContain("0 candidates");
   });
 });
+
+describe("the mark buttons", () => {
+  it("says so when whatever shows the page will not run the script", () => {
+    const html = page([facts({ name: "A" })]);
+    expect(html).toContain("<noscript>");
+    expect(html).toContain("your clicks will do nothing");
+  });
+
+  it("carries the pressed state for a screen reader, not only in colour", () => {
+    const ranked = rankCandidates([facts({ name: "Picked" })], {
+      guild: SUBSTITUTE,
+      now: NOW,
+      personOf: () => ({ interest: "shortlisted", stage: "seen" }),
+    });
+    const html = renderPortfolio(ranked, { guild: SUBSTITUTE, generatedAt: NOW });
+
+    expect(html).toContain('data-v="accept" data-on="1" aria-pressed="true"');
+    expect(html).toContain('data-v="pass" aria-pressed="false"');
+  });
+
+  it("starts every button unpressed for a candidate with no verdict", () => {
+    const html = page([facts({ name: "Fresh" })]);
+    expect(html).not.toContain('aria-pressed="true"');
+    expect(html.match(/aria-pressed="false"/g)).toHaveLength(3);
+  });
+
+  it("rings the pressed button, so a mark is not carried by a dark fill alone", () => {
+    expect(page([facts({ name: "A" })])).toContain('.mark[data-on="1"]{box-shadow');
+  });
+
+  it("clears aria-pressed alongside data-on when another mark is chosen", () => {
+    const html = page([facts({ name: "A" })]);
+    expect(html).toContain("o.setAttribute('aria-pressed','false')");
+    expect(html).toContain("b.setAttribute('aria-pressed',on?'false':'true')");
+  });
+});
