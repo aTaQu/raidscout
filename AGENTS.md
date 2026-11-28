@@ -53,7 +53,8 @@ applies (ADR drift, scope adherence, test coverage, security, codebase-map drift
 - **Analysis and ranking code never touches the network.** It takes already-fetched data as an
   argument; its tests run entirely against `fixtures/`.
 - **Candidate identity goes through `src/identity`.** Never key a candidate on a bare character
-  name, and never on a Discord handle alone (ADR-0002).
+  name, and never on a Discord handle alone (ADR-0002). `realmSlug` strips accents and is for
+  keys; `venueRealmSlug` keeps them and is for lookup URLs. Never make the two agree.
 - **Characters merge onto a person only from a declaration, never a heuristic.** A Raider.IO
   profile naming its `main_character` merges; a shared handle goes to `suspectedAltLinks` for a
   human. A merge is separable with `splitCharacter`, which does not restore the history it pooled

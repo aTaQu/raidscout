@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { candidateKey } from "../identity/identity.js";
 import type { CandidateFacts } from "../sources/types.js";
 import { applyProfile, enrichAll, parseProfile, profileUrl } from "./raiderio.js";
 
@@ -117,5 +118,18 @@ describe("the realm slug used for lookups", () => {
   it("falls back to deriving one when the venue gave none", () => {
     const url = profileUrl({ region: "eu", realm: "Tarren Mill", name: "X" }, null);
     expect(url).toContain("realm=tarren-mill");
+  });
+
+  it("keeps the accent when deriving one, because the stripped form is a 400", () => {
+    // A Discord post gives the realm's display name, never a slug. Stripping the accent here is
+    // what made Drakedög and Goldysham of Confrérie du Thorium unenrichable.
+    const url = profileUrl({ region: "eu", realm: "Confrérie du Thorium", name: "Drakedög" }, null);
+    expect(decodeURIComponent(url)).toContain("realm=confrérie-du-thorium");
+  });
+
+  it("still keys that realm without the accent, so the two sightings dedupe", () => {
+    expect(candidateKey({ region: "eu", realm: "Confrérie du Thorium", name: "Drakedög" })).toBe(
+      "eu/confrerie-du-thorium/drakedög",
+    );
   });
 });

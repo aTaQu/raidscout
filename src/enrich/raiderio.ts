@@ -11,7 +11,7 @@
 
 import { z } from "zod";
 import type { CharacterIdentity } from "../identity/identity.js";
-import { realmSlug } from "../identity/identity.js";
+import { venueRealmSlug } from "../identity/identity.js";
 import type { CandidateFacts } from "../sources/types.js";
 import { roleFromString } from "../sources/types.js";
 
@@ -35,13 +35,16 @@ export const profileSchema = z.object({
 export type RaiderioProfile = z.infer<typeof profileSchema>;
 
 /**
- * `slug` is the venue's own realm slug when it gave one. Re-deriving it loses accents that
- * Raider.IO keeps — "confrérie-du-thorium" is a real realm and "confrerie-du-thorium" is a 422.
+ * `slug` is the venue's own realm slug when it gave one; otherwise one is derived.
+ *
+ * Either way the accents stay. Raider.IO's slug for Confrérie du Thorium is
+ * `confrérie-du-thorium`, and the stripped form answers 400 "Failed to find realm" — which is
+ * why `venueRealmSlug` exists alongside the accent-stripping `realmSlug` used for keys.
  */
 export function profileUrl(identity: CharacterIdentity, slug?: string | null): string {
   const params = new URLSearchParams({
     region: identity.region,
-    realm: slug ?? realmSlug(identity.realm),
+    realm: slug ?? venueRealmSlug(identity.realm),
     name: identity.name,
     fields: FIELDS,
   });

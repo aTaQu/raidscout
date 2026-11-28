@@ -52,6 +52,20 @@ export function realmSlug(realm: string): string {
     .replace(/\s+/g, "-");
 }
 
+/**
+ * The realm slug a venue's API expects, which keeps accents.
+ *
+ * Sibling of `realmSlug` and deliberately not the same function. Keys strip accents so that
+ * "Confrérie du Thorium" from a Discord post and "confrerie-du-thorium" from a Raider.IO payload
+ * dedupe to one candidate (ADR-0002). URLs must not: Raider.IO's own slug for that realm is
+ * `confrérie-du-thorium`, and the stripped form is a 400 — "Failed to find realm".
+ *
+ * Use this for a lookup, `realmSlug` for a key. Never make them agree.
+ */
+export function venueRealmSlug(realm: string): string {
+  return realm.trim().toLowerCase().replace(/['’]/g, "").replace(/\s+/g, "-");
+}
+
 export function candidateKey(identity: CharacterIdentity): CandidateKey {
   const name = identity.name.trim().toLowerCase();
   if (name === "") throw new Error("candidateKey: character name is empty");

@@ -6,6 +6,7 @@ import {
   normaliseAlias,
   parseCandidateKey,
   realmSlug,
+  venueRealmSlug,
 } from "./identity.js";
 
 describe("realmSlug", () => {
@@ -144,5 +145,24 @@ describe("battletagFromText", () => {
   it("is not fooled by a keystone level or a raid count", () => {
     expect(battletagFromText("pushing +20 keys, 7/8 M")).toBeNull();
     expect(battletagFromText("no tag here")).toBeNull();
+  });
+});
+
+describe("venueRealmSlug", () => {
+  it("keeps accents, unlike the key slug", () => {
+    expect(venueRealmSlug("Confrérie du Thorium")).toBe("confrérie-du-thorium");
+    expect(realmSlug("Confrérie du Thorium")).toBe("confrerie-du-thorium");
+  });
+
+  it("lowercases and dashes the display name a Discord post gives", () => {
+    expect(venueRealmSlug("Tarren Mill")).toBe("tarren-mill");
+  });
+
+  it("drops apostrophes, which no venue slug carries", () => {
+    expect(venueRealmSlug("Zul'jin")).toBe("zuljin");
+  });
+
+  it("collapses repeated spaces rather than leaving an empty segment", () => {
+    expect(venueRealmSlug("  Twisting   Nether ")).toBe("twisting-nether");
   });
 });
