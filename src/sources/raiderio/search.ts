@@ -97,6 +97,7 @@ export function candidatesFromSearch(payload: unknown, seenAt: Date): CandidateF
       venue: "raiderio",
       sourceRef: profile === null ? `search:${d.name}` : `profile:${profile.id}`,
       seenAt,
+      venueRealmSlug: d.realm.slug,
       className: d.class?.name ?? null,
       spec: d.spec?.name ?? null,
       role: roleFromString(d.role),

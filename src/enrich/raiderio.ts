@@ -34,10 +34,14 @@ export const profileSchema = z.object({
 
 export type RaiderioProfile = z.infer<typeof profileSchema>;
 
-export function profileUrl(identity: CharacterIdentity): string {
+/**
+ * `slug` is the venue's own realm slug when it gave one. Re-deriving it loses accents that
+ * Raider.IO keeps — "confrérie-du-thorium" is a real realm and "confrerie-du-thorium" is a 422.
+ */
+export function profileUrl(identity: CharacterIdentity, slug?: string | null): string {
   const params = new URLSearchParams({
     region: identity.region,
-    realm: realmSlug(identity.realm),
+    realm: slug ?? realmSlug(identity.realm),
     name: identity.name,
     fields: FIELDS,
   });
@@ -84,7 +88,7 @@ export async function enrichAll(
 
   for (const facts of candidates) {
     try {
-      const response = await doFetch(profileUrl(facts.identity));
+      const response = await doFetch(profileUrl(facts.identity, facts.venueRealmSlug));
       if (!response.ok) {
         failed.push({ name: facts.displayName, reason: `HTTP ${response.status}` });
         enriched.push(facts);

@@ -45,6 +45,15 @@ export interface CandidateFacts {
   readonly venue: Venue;
   readonly sourceRef: string;
   readonly seenAt: Date;
+  /**
+   * The realm slug exactly as the venue spells it, where the venue gave one.
+   *
+   * Not the same as the key's slug. Candidate keys strip accents so a realm written
+   * "Confrerie du Thorium" on Discord and sent as a slug by Raider.IO resolve to one candidate.
+   * Raider.IO's own slug keeps the accent, so re-deriving it for an API call produces a realm
+   * that does not exist. Use this for lookups and the key's slug for identity.
+   */
+  readonly venueRealmSlug?: string | null;
 
   readonly className: string | null;
   readonly spec: string | null;

@@ -8,9 +8,10 @@
  * contact details.
  */
 
-import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { SUBSTITUTE } from "../config/guild.js";
+import { ensureContactRoute } from "../enrich/contacts.js";
 import { enrichAll } from "../enrich/raiderio.js";
 import { enrichWithParses, fetchToken } from "../enrich/warcraftlogs.js";
 import { candidateKey } from "../identity/identity.js";
@@ -111,9 +112,29 @@ async function main(): Promise<void> {
     if (wclId === undefined || wclSecret === undefined || wclId === "" || wclSecret === "") {
       caveats.push("No Warcraft Logs credentials in .env, so nobody has parse percentiles.");
     } else {
-      console.log(`fetching parses for ${candidates.length} from Warcraft Logs...`);
+      const cachePath = join(outDir, "parse-cache.json");
+      const cache = new Map<string, { heroic: number | null; mythic: number | null }>(
+        existsSync(cachePath)
+          ? Object.entries(
+              JSON.parse(readFileSync(cachePath, "utf8")) as Record<
+                string,
+                { heroic: number | null; mythic: number | null }
+              >,
+            )
+          : [],
+      );
+      const before = cache.size;
+      console.log(`parses: ${candidates.length} candidates, ${before} already cached`);
+
       const token = await fetchToken(wclId, wclSecret);
-      const parsed = await enrichWithParses(candidates, { token });
+      const parsed = await enrichWithParses(candidates, {
+        token,
+        cache,
+        keyOf: (f) => candidateKey(f.identity),
+      });
+      if (cache.size !== before) {
+        write(cachePath, JSON.stringify(Object.fromEntries(cache), null, 2));
+      }
       candidates = parsed.enriched;
       const unlogged = parsed.failed.filter((f) => f.reason === "no logs for this tier");
       if (unlogged.length > 0) {
@@ -131,6 +152,9 @@ async function main(): Promise<void> {
   } else {
     caveats.push("Enrichment skipped, so class, item level and parses are the venue's own.");
   }
+
+  // Nobody leaves the pipeline unreachable: a character and realm is itself a route.
+  candidates = candidates.map(ensureContactRoute);
 
   const ledger = await Ledger.open(ledgerPath);
   try {

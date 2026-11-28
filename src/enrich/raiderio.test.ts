@@ -103,3 +103,19 @@ describe("enrichAll", () => {
     expect(result.failed[0]?.reason).toBe("socket hang up");
   });
 });
+
+describe("the realm slug used for lookups", () => {
+  it("prefers the venue's own slug, accents and all", () => {
+    // Raider.IO keeps the accent: confrerie-du-thorium is a 422, the accented form is real.
+    const url = profileUrl(
+      { region: "eu", realm: "Confrérie du Thorium", name: "Goldysham" },
+      "confrérie-du-thorium",
+    );
+    expect(decodeURIComponent(url)).toContain("realm=confrérie-du-thorium");
+  });
+
+  it("falls back to deriving one when the venue gave none", () => {
+    const url = profileUrl({ region: "eu", realm: "Tarren Mill", name: "X" }, null);
+    expect(url).toContain("realm=tarren-mill");
+  });
+});

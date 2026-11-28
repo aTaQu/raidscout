@@ -139,3 +139,37 @@ describe("enrichWithParses", () => {
     expect(result.failed[0]?.reason).toBe("HTTP 429");
   });
 });
+
+describe("the parse cache", () => {
+  it("skips the request entirely for a cached candidate", async () => {
+    let calls = 0;
+    const fetchImpl = (async () => {
+      calls += 1;
+      return new Response(JSON.stringify(ok(50, 40)), { status: 200 });
+    }) as unknown as typeof fetch;
+
+    const cache = new Map([["Thistlebrook", { heroic: 99, mythic: 95 }]]);
+    const result = await enrichWithParses([BASE], { token: "t", fetchImpl, delayMs: 0, cache });
+
+    expect(calls).toBe(0);
+    expect(result.enriched[0]?.mythicParse).toBe(95);
+  });
+
+  it("fills the cache on a miss so the next sweep is free", async () => {
+    const fetchImpl = (async () =>
+      new Response(JSON.stringify(ok(99, 95)), { status: 200 })) as unknown as typeof fetch;
+
+    const cache = new Map<string, { heroic: number | null; mythic: number | null }>();
+    await enrichWithParses([BASE], { token: "t", fetchImpl, delayMs: 0, cache });
+
+    expect(cache.get("Thistlebrook")).toEqual({ heroic: 99, mythic: 95 });
+  });
+
+  it("does not cache a failed lookup, so a rate limit is retried later", async () => {
+    const fetchImpl = (async () => new Response("", { status: 429 })) as unknown as typeof fetch;
+    const cache = new Map<string, { heroic: number | null; mythic: number | null }>();
+
+    await enrichWithParses([BASE], { token: "t", fetchImpl, delayMs: 0, cache });
+    expect(cache.size).toBe(0);
+  });
+});

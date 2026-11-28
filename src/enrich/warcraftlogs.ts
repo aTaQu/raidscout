@@ -137,14 +137,35 @@ export interface ParseEnrichResult {
  */
 export async function enrichWithParses(
   candidates: readonly CandidateFacts[],
-  options: { token: string; fetchImpl?: typeof fetch; delayMs?: number },
+  options: {
+    token: string;
+    fetchImpl?: typeof fetch;
+    delayMs?: number;
+    /**
+     * Previously fetched parses, keyed however the caller keys candidates. A hit skips the
+     * request entirely.
+     *
+     * Parses move when someone raids, which is at most twice a week — refetching all of them on
+     * every sweep is what earns a 429, and re-running a sweep to tweak the page layout should
+     * not cost anybody's rate limit.
+     */
+    cache?: Map<string, Parses>;
+    keyOf?: (facts: CandidateFacts) => string;
+  },
 ): Promise<ParseEnrichResult> {
   const doFetch = options.fetchImpl ?? fetch;
   const delay = options.delayMs ?? 250;
+  const cache = options.cache;
+  const keyOf = options.keyOf ?? ((f: CandidateFacts) => f.displayName);
   const enriched: CandidateFacts[] = [];
   const failed: { name: string; reason: string }[] = [];
 
   for (const facts of candidates) {
+    const cached = cache?.get(keyOf(facts));
+    if (cached !== undefined) {
+      enriched.push(applyParses(facts, cached));
+      continue;
+    }
     try {
       const response = await doFetch(API_URL, {
         method: "POST",
@@ -165,6 +186,7 @@ export async function enrichWithParses(
         if (parses.heroic === null && parses.mythic === null) {
           failed.push({ name: facts.displayName, reason: "no logs for this tier" });
         }
+        cache?.set(keyOf(facts), parses);
         enriched.push(applyParses(facts, parses));
       }
     } catch (error) {
