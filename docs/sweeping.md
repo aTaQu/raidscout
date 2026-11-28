@@ -11,7 +11,7 @@ Outputs land in `data/`, which is gitignored because they hold other people's co
 
 | File | What it is |
 |---|---|
-| `sweep-<date>.html` | The portfolio. Open it, mark accept/pass, copy the line it builds |
+| `sweep-<date>.html` | The portfolio. **Open it in a browser**, mark accept/pass, copy the line it builds |
 | `send-queue-<date>.md` | One draft per ready candidate. **Nothing is sent** |
 | `thread-check-<date>.md` | Who still needs their venue inbox checked before any draft goes out |
 
@@ -24,6 +24,18 @@ Two flags matter when a venue is unavailable rather than when you are experiment
 
 Either way the portfolio says in its caveats what it could not fetch, so a thin page is never
 mistaken for a weak field.
+
+```powershell
+Start-Process .\data\sweep-2026-11-28.html
+```
+
+The marking buttons need JavaScript, so a viewer that only renders a snapshot of the file — a chat
+side panel, a Markdown preview, most IDE previews — shows the page correctly and swallows every
+click. The page says so itself in a `<noscript>` banner when that happens. Read it anywhere; mark
+in a browser.
+
+Nothing is lost if you would rather not: the page is a report, and `npm run decide` takes the names
+directly. The buttons only save you typing them.
 
 Then record what you decided:
 
