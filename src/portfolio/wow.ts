@@ -47,9 +47,71 @@ export function classColour(className: string | null): string | null {
   return CLASS_COLOUR[className.trim().toLowerCase()] ?? null;
 }
 
+/**
+ * Spec icons, keyed `class|spec`. Every filename here was checked against the CDN rather than
+ * recalled — the naming is wildly inconsistent (`ability_stealth` for Subtlety, but
+ * `spell_monk_windwalker_spec` for Windwalker), so guessing produces broken images.
+ */
+const SPEC_ICON: Record<string, string> = {
+  "death knight|blood": "spell_deathknight_bloodpresence",
+  "death knight|frost": "spell_deathknight_frostpresence",
+  "death knight|unholy": "spell_deathknight_unholypresence",
+  "demon hunter|havoc": "ability_demonhunter_specdps",
+  "demon hunter|vengeance": "ability_demonhunter_spectank",
+  "druid|balance": "spell_nature_starfall",
+  "druid|feral": "ability_druid_catform",
+  "druid|guardian": "ability_racial_bearform",
+  "druid|restoration": "spell_nature_healingtouch",
+  "evoker|devastation": "classicon_evoker_devastation",
+  "evoker|preservation": "classicon_evoker_preservation",
+  "evoker|augmentation": "classicon_evoker_augmentation",
+  "hunter|beast mastery": "ability_hunter_bestialdiscipline",
+  "hunter|marksmanship": "ability_hunter_focusedaim",
+  "hunter|survival": "ability_hunter_camouflage",
+  "mage|arcane": "spell_holy_magicalsentry",
+  "mage|fire": "spell_fire_firebolt02",
+  "mage|frost": "spell_frost_frostbolt02",
+  "monk|brewmaster": "spell_monk_brewmaster_spec",
+  "monk|mistweaver": "spell_monk_mistweaver_spec",
+  "monk|windwalker": "spell_monk_windwalker_spec",
+  "paladin|holy": "spell_holy_holybolt",
+  "paladin|protection": "ability_paladin_shieldofthetemplar",
+  "paladin|retribution": "spell_holy_auraoflight",
+  "priest|discipline": "spell_holy_powerwordshield",
+  "priest|holy": "spell_holy_guardianspirit",
+  "priest|shadow": "spell_shadow_shadowwordpain",
+  "rogue|assassination": "ability_rogue_eviscerate",
+  "rogue|outlaw": "ability_rogue_waylay",
+  "rogue|subtlety": "ability_stealth",
+  "shaman|elemental": "spell_nature_lightning",
+  "shaman|enhancement": "spell_shaman_improvedstormstrike",
+  "shaman|restoration": "spell_nature_magicimmunity",
+  "warlock|affliction": "spell_shadow_deathcoil",
+  "warlock|demonology": "spell_shadow_metamorphosis",
+  "warlock|destruction": "spell_shadow_rainoffire",
+  "warrior|arms": "ability_warrior_savageblow",
+  "warrior|fury": "ability_warrior_innerrage",
+  "warrior|protection": "ability_warrior_defensivestance",
+};
+
 export function classIcon(className: string | null): string | null {
   if (className === null) return null;
   return CLASS_ICON[className.trim().toLowerCase()] ?? null;
+}
+
+/**
+ * The best icon available: the spec's own, else the class's, else nothing.
+ *
+ * The fallback matters more than it sounds. Midnight added specs the feed names in ways this map
+ * will not have ("Devourer Demon Hunter"), and a player with no spec recorded still has a class —
+ * so an unknown spec degrades to a class icon rather than a blank square.
+ */
+export function iconFileFor(className: string | null, spec: string | null): string | null {
+  if (className !== null && spec !== null) {
+    const hit = SPEC_ICON[`${className.trim().toLowerCase()}|${spec.trim().toLowerCase()}`];
+    if (hit !== undefined) return hit;
+  }
+  return classIcon(className);
 }
 
 export interface ParseBand {
@@ -85,16 +147,17 @@ export function parseBand(value: number | null): ParseBand | null {
  * decoration and must never fail a sweep.
  */
 export async function collectClassIcons(
-  classNames: Iterable<string | null>,
+  specs: Iterable<{ className: string | null; spec: string | null }>,
   outDir: string,
 ): Promise<Record<string, string>> {
   const { mkdir, readFile, writeFile } = await import("node:fs/promises");
   const { join } = await import("node:path");
 
+  // Keyed by filename, so eleven Arcane Mages cost one download and one embed.
   const wanted = new Map<string, string>();
-  for (const name of classNames) {
-    const icon = classIcon(name);
-    if (icon !== null && name !== null) wanted.set(name, icon);
+  for (const { className, spec } of specs) {
+    const icon = iconFileFor(className, spec);
+    if (icon !== null) wanted.set(icon, icon);
   }
   if (wanted.size === 0) return {};
 

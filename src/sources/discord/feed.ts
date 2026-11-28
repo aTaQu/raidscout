@@ -19,6 +19,9 @@ import { battletagFromText, discordHandleFromCaption, isRegion } from "../../ide
 import { availabilityFromText } from "../availability.js";
 import type { CandidateFacts, ContactPoint } from "../types.js";
 
+/** The two classes whose names are two words; every other class is a single trailing word. */
+const TWO_WORD_CLASSES = ["demon hunter", "death knight"];
+
 const HEALER_SPECS = ["restoration", "holy", "discipline", "mistweaver", "preservation"];
 const TANK_SPECS = ["protection", "blood", "guardian", "brewmaster", "vengeance"];
 
@@ -47,6 +50,16 @@ export function splitSpecAndClass(label: string): {
     .filter((w) => w !== "");
   if (words.length === 0) return { spec: null, className: null };
   if (words.length === 1) return { spec: null, className: words[0] as string };
+
+  // Two classes are themselves two words. Taking only the last turns "Havoc Demon Hunter" into a
+  // Hunter and "Blood Death Knight" into a Knight: wrong colour, wrong icon, and wrong answer
+  // when matching against the roster's needs.
+  const lastTwo = words.slice(-2).join(" ");
+  if (TWO_WORD_CLASSES.includes(lastTwo.toLowerCase())) {
+    const spec = words.slice(0, -2).join(" ");
+    return { spec: spec === "" ? null : spec, className: lastTwo };
+  }
+
   return {
     spec: words.slice(0, -1).join(" "),
     className: words[words.length - 1] as string,

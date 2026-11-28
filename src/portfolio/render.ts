@@ -11,7 +11,7 @@
 import type { GuildConfig } from "../config/guild.js";
 import { raidWindowLabel } from "../config/guild.js";
 import type { Group, RankedCandidate } from "../rank/rank.js";
-import { classColour, parseBand } from "./wow.js";
+import { classColour, iconFileFor, parseBand } from "./wow.js";
 
 const GROUP_TITLE: Record<Group, string> = {
   ready: "Ready to contact",
@@ -53,11 +53,11 @@ function parseChip(label: string, value: number | null): string {
 function card(candidate: RankedCandidate, icons: Record<string, string>): string {
   const f = candidate.facts;
   const colour = classColour(f.className);
-  const icon = f.className === null ? undefined : icons[f.className];
+  const file = iconFileFor(f.className, f.spec);
   const badge =
-    icon === undefined
+    file === null || icons[file] === undefined
       ? `<span class="swatch" style="background:${colour ?? "#555"}"></span>`
-      : `<img class="swatch" src="${icon}" alt="" width="26" height="26">`;
+      : `<span class="swatch i-${file}"></span>`;
 
   const spec = [f.spec, f.className].filter((v) => v !== null).join(" ");
   const meta = [
@@ -122,6 +122,20 @@ export function renderPortfolio(
   const icons = options.icons ?? {};
   const date = generatedAt.toISOString().slice(0, 10);
 
+  // One rule per distinct icon rather than one data URI per card: eleven Arcane Mages share a
+  // single embed, which keeps a page of eighty-five candidates from tripling in size.
+  const used = new Set(
+    ranked
+      .map((r) => iconFileFor(r.facts.className, r.facts.spec))
+      .filter((f): f is string => f !== null && icons[f] !== undefined),
+  );
+  const iconRules =
+    used.size === 0
+      ? ""
+      : `<style>${[...used]
+          .map((f) => `.i-${f}{background-image:url(${icons[f]})}`)
+          .join("")}</style>`;
+
   const groups = (["ready", "ask-availability", "no-need", "wrong-schedule"] as Group[])
     .map((group) => {
       const members = ranked.filter((r) => r.group === group);
@@ -157,7 +171,7 @@ a{color:#6aa9ff}
 .count{color:#6e6b65;font-weight:400}
 .card{border:1px solid #2a2a30;border-radius:8px;padding:.75rem 1rem;margin:.5rem 0;background:#1a1a1f}
 .card header{display:flex;align-items:center;gap:.6rem}
-.swatch{width:26px;height:26px;border-radius:4px;flex:none;display:inline-block;border:1px solid #33333a}
+.swatch{width:26px;height:26px;border-radius:4px;flex:none;display:inline-block;border:1px solid #33333a;background-size:cover}
 .parses{margin-left:auto;display:flex;gap:4px}
 .parse{font-family:ui-monospace,monospace;font-size:.8rem;background:#0e0e11;border:1px solid #2a2a30;border-radius:4px;padding:3px 7px}
 .parse em{font-style:normal;color:#6e6b65;margin-right:4px}
@@ -186,6 +200,7 @@ background:#0e0e11;color:#e8e6e3;border:1px solid #2a2a30;border-radius:6px;padd
 <h1>${escapeHtml(guild.name)} — recruiting sweep</h1>
 <p class="sub">${date} &middot; ${escapeHtml(raidWindowLabel(guild.raid))} &middot; ${escapeHtml(guild.progression)} &middot; ${ranked.length} candidates</p>
 <div class="legend">${BAND_LEGEND}<span style="color:#9a9a9a">no logs</span></div>
+${iconRules}
 ${groups}
 ${caveats}
 <section><h2>Your decisions</h2>

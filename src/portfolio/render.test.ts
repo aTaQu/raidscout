@@ -137,20 +137,54 @@ describe("renderPortfolio", () => {
     expect(page([facts({ name: "A" })])).toContain("color-scheme:dark");
   });
 
-  it("inlines the class icon so the file travels on its own", () => {
+  it("inlines the icon so the file travels on its own", () => {
     const html = renderPortfolio(
-      rankCandidates([facts({ name: "Iconic", className: "Mage" })], {
+      rankCandidates([facts({ name: "Iconic", className: "Mage", spec: "Arcane" })], {
         guild: SUBSTITUTE,
         now: NOW,
       }),
       {
         guild: SUBSTITUTE,
         generatedAt: NOW,
-        icons: { Mage: "data:image/jpeg;base64,AAAA" },
+        icons: { spell_holy_magicalsentry: "data:image/jpeg;base64,AAAA" },
       },
     );
-    expect(html).toContain('src="data:image/jpeg;base64,AAAA"');
+    expect(html).toContain("url(data:image/jpeg;base64,AAAA)");
     expect(html).not.toContain("./icons/");
+  });
+
+  it("uses the spec's icon, not the class's, when the spec is known", () => {
+    const html = renderPortfolio(
+      rankCandidates([facts({ name: "Frosty", className: "Mage", spec: "Frost" })], {
+        guild: SUBSTITUTE,
+        now: NOW,
+      }),
+      {
+        guild: SUBSTITUTE,
+        generatedAt: NOW,
+        icons: { spell_frost_frostbolt02: "data:image/jpeg;base64,BBBB" },
+      },
+    );
+    expect(html).toContain("i-spell_frost_frostbolt02");
+  });
+
+  it("embeds a shared icon once however many candidates use it", () => {
+    const html = renderPortfolio(
+      rankCandidates(
+        [
+          facts({ name: "One", className: "Mage", spec: "Arcane" }),
+          facts({ name: "Two", className: "Mage", spec: "Arcane" }),
+          facts({ name: "Three", className: "Mage", spec: "Arcane" }),
+        ],
+        { guild: SUBSTITUTE, now: NOW },
+      ),
+      {
+        guild: SUBSTITUTE,
+        generatedAt: NOW,
+        icons: { spell_holy_magicalsentry: "data:image/jpeg;base64,AAAA" },
+      },
+    );
+    expect(html.split("data:image/jpeg;base64,AAAA").length - 1).toBe(1);
   });
 
   it("falls back to a class-coloured swatch when no icon was fetched", () => {

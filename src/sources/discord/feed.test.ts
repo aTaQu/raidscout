@@ -23,6 +23,37 @@ describe("splitSpecAndClass", () => {
   it("copes with a bare class name", () => {
     expect(splitSpecAndClass("Priest")).toEqual({ spec: null, className: "Priest" });
   });
+
+  it("keeps two-word classes whole", () => {
+    // Regression: the last-word rule made these a Hunter and a Knight, which got the wrong
+    // colour, the wrong icon, and the wrong answer when matching roster needs.
+    expect(splitSpecAndClass("Havoc Demon Hunter")).toEqual({
+      spec: "Havoc",
+      className: "Demon Hunter",
+    });
+    expect(splitSpecAndClass("Blood Death Knight")).toEqual({
+      spec: "Blood",
+      className: "Death Knight",
+    });
+  });
+
+  it("handles a two-word class with a two-word spec", () => {
+    expect(splitSpecAndClass("Devourer Demon Hunter")).toEqual({
+      spec: "Devourer",
+      className: "Demon Hunter",
+    });
+  });
+
+  it("handles a two-word class with no spec given", () => {
+    expect(splitSpecAndClass("Demon Hunter")).toEqual({ spec: null, className: "Demon Hunter" });
+  });
+
+  it("does not mistake a two-word spec for a two-word class", () => {
+    expect(splitSpecAndClass("Beast Mastery Hunter")).toEqual({
+      spec: "Beast Mastery",
+      className: "Hunter",
+    });
+  });
 });
 
 describe("roleFromSpec", () => {

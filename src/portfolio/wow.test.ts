@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { classColour, classIcon, parseBand } from "./wow.js";
+import { classColour, classIcon, iconFileFor, parseBand } from "./wow.js";
 
 describe("classColour", () => {
   it("uses Blizzard's own colours", () => {
@@ -54,5 +54,28 @@ describe("parseBand", () => {
 
   it("returns null when there is no parse at all", () => {
     expect(parseBand(null)).toBeNull();
+  });
+});
+
+describe("iconFileFor", () => {
+  it("picks the spec icon when the spec is known", () => {
+    expect(iconFileFor("Mage", "Frost")).toBe("spell_frost_frostbolt02");
+    expect(iconFileFor("Priest", "Holy")).toBe("spell_holy_guardianspirit");
+  });
+
+  it("separates specs of the same class", () => {
+    expect(iconFileFor("Paladin", "Holy")).not.toBe(iconFileFor("Paladin", "Retribution"));
+    expect(iconFileFor("Druid", "Guardian")).not.toBe(iconFileFor("Druid", "Restoration"));
+  });
+
+  it("falls back to the class icon for a spec it does not know", () => {
+    // Midnight adds specs the feed may name in ways this map has never seen.
+    expect(iconFileFor("Demon Hunter", "Devourer")).toBe("classicon_demonhunter");
+    expect(iconFileFor("Mage", null)).toBe("classicon_mage");
+  });
+
+  it("returns null when even the class is unknown", () => {
+    expect(iconFileFor("Tinker", "Gadget")).toBeNull();
+    expect(iconFileFor(null, null)).toBeNull();
   });
 });

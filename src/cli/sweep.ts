@@ -191,7 +191,7 @@ async function main(): Promise<void> {
     const date = now.toISOString().slice(0, 10);
     const portfolioPath = join(outDir, `sweep-${date}.html`);
     const icons = await collectClassIcons(
-      visible.map((r) => r.facts.className),
+      visible.map((r) => ({ className: r.facts.className, spec: r.facts.spec })),
       outDir,
     );
     write(
