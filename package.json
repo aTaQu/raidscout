@@ -13,7 +13,8 @@
     "test": "vitest run",
     "backfill:raiderio": "tsx src/backfill/import-cli.ts",
     "sweep": "tsx src/cli/sweep.ts",
-    "decide": "tsx src/cli/decide.ts"
+    "decide": "tsx src/cli/decide.ts",
+    "pipeline": "tsx src/cli/pipeline.ts"
   },
   "dependencies": {
     "zod": "^4.6.7"

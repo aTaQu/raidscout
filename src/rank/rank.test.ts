@@ -1,7 +1,14 @@
 import { describe, expect, it } from "vitest";
 import { SUBSTITUTE } from "../config/guild.js";
 import type { CandidateFacts } from "../sources/types.js";
-import { draftable, partitionDecided, qualityScore, rankCandidates } from "./rank.js";
+import {
+  collapseByPerson,
+  compareRanked,
+  draftable,
+  partitionDecided,
+  qualityScore,
+  rankCandidates,
+} from "./rank.js";
 
 const NOW = new Date("2026-11-28T12:00:00.000Z");
 
@@ -307,5 +314,126 @@ describe("draftable", () => {
       { ...opts, lastContactedAt: (f) => (f.displayName === "Talked" ? NOW : null) },
     );
     expect(draftable(ranked).map((r) => r.facts.displayName)).toEqual(["Fresh"]);
+  });
+});
+
+describe("collapseByPerson", () => {
+  const three = [
+    candidate({ name: "Suricoo", className: "Mage", mythicParse: 61 }),
+    candidate({ name: "Suricon", className: "Priest", mythicParse: 94 }),
+    candidate({ name: "Suricox", className: "Rogue", mythicParse: null }),
+  ];
+
+  /** All three are one person; everyone else is their own. */
+  const samePerson = (facts: CandidateFacts) => (facts.displayName.startsWith("Surico") ? 7 : null);
+
+  it("shows one card for three characters of one player", () => {
+    const collapsed = collapseByPerson(rankCandidates(three, opts), samePerson);
+    expect(collapsed).toHaveLength(1);
+  });
+
+  it("leads with the character carrying the best parse", () => {
+    const [first] = collapseByPerson(rankCandidates(three, opts), samePerson);
+    expect(first?.facts.displayName).toBe("Suricon");
+  });
+
+  it("lists the other characters with what they play", () => {
+    const [first] = collapseByPerson(rankCandidates(three, opts), samePerson);
+    expect(first?.alsoPlays).toEqual(["Suricoo (Mage)", "Suricox (Rogue)"]);
+  });
+
+  it("leaves a candidate the ledger has never seen on its own", () => {
+    const collapsed = collapseByPerson(rankCandidates(three, opts), () => null);
+    expect(collapsed).toHaveLength(3);
+    expect(collapsed.every((c) => c.alsoPlays.length === 0)).toBe(true);
+  });
+
+  it("keeps the order rankCandidates put them in", () => {
+    const list = [
+      candidate({ name: "Needed", className: "Warlock", role: "dps" }),
+      candidate({ name: "Spare", className: "Druid", role: "dps" }),
+    ];
+    const ranked = rankCandidates(list, opts);
+    const collapsed = collapseByPerson(ranked, () => null);
+    expect(collapsed.map((c) => c.facts.displayName)).toEqual(
+      ranked.map((c) => c.facts.displayName),
+    );
+  });
+
+  it("prefers a character we can actually raid with over a better-parsing one we cannot", () => {
+    const pair = [
+      candidate({ name: "Fits", className: "Mage", role: "dps", mythicParse: 40 }),
+      candidate({
+        name: "Clashes",
+        className: "Mage",
+        role: "dps",
+        mythicParse: 99,
+        schedule: { kind: "declared", days: ["fri"], startMinute: 20 * 60, endMinute: 23 * 60 },
+      }),
+    ];
+    const [first] = collapseByPerson(rankCandidates(pair, opts), () => 4);
+    expect(first?.facts.displayName).toBe("Fits");
+    expect(first?.alsoPlays).toEqual(["Clashes (Mage)"]);
+  });
+});
+
+describe("collapseByPerson pools what reaches the player", () => {
+  it("keeps the alt's Discord handle on the main's card", () => {
+    const pair = [
+      candidate({
+        name: "Dawoop",
+        className: "Hunter",
+        mythicParse: 90,
+        contacts: [{ kind: "in-game", value: "Dawoop-Antonidas" }],
+      }),
+      candidate({
+        name: "Gypsum",
+        className: "Mage",
+        mythicParse: 40,
+        contacts: [{ kind: "discord", value: "gypsum" }],
+      }),
+    ];
+    const [first] = collapseByPerson(rankCandidates(pair, opts), () => 9);
+
+    expect(first?.facts.displayName).toBe("Dawoop");
+    expect(first?.facts.contacts.map((c) => c.value)).toEqual(["gypsum", "Dawoop-Antonidas"]);
+  });
+
+  it("drops the other characters' in-game addresses, which are not routes to the player", () => {
+    const pair = [
+      candidate({
+        name: "Dawoop",
+        mythicParse: 90,
+        contacts: [{ kind: "in-game", value: "Dawoop-Antonidas" }],
+      }),
+      candidate({
+        name: "Gypsum",
+        mythicParse: 40,
+        contacts: [{ kind: "in-game", value: "Gypsum-Antonidas" }],
+      }),
+    ];
+    const [first] = collapseByPerson(rankCandidates(pair, opts), () => 9);
+    expect(first?.facts.contacts.map((c) => c.value)).toEqual(["Dawoop-Antonidas"]);
+  });
+
+  it("does not list the same handle twice when both characters advertised it", () => {
+    const pair = [
+      candidate({ name: "A", mythicParse: 90, contacts: [{ kind: "discord", value: "same" }] }),
+      candidate({ name: "B", mythicParse: 40, contacts: [{ kind: "discord", value: "SAME" }] }),
+    ];
+    const [first] = collapseByPerson(rankCandidates(pair, opts), () => 9);
+    expect(first?.facts.contacts).toHaveLength(1);
+  });
+
+  it("orders collapsed cards by the same rule as uncollapsed ones", () => {
+    const list = [
+      candidate({ name: "Spare", className: "Druid", role: "dps", parsePercentile: 10 }),
+      candidate({ name: "Alt", className: "Druid", role: "dps", parsePercentile: 20 }),
+      candidate({ name: "Needed", className: "Warlock", role: "dps", parsePercentile: 99 }),
+    ];
+    const ranked = rankCandidates(list, opts);
+    const collapsed = collapseByPerson(ranked, (f) => (f.displayName === "Needed" ? null : 3));
+    expect(collapsed).toEqual([...collapsed].sort(compareRanked));
+    expect(collapsed[0]?.facts.displayName).toBe("Needed");
   });
 });

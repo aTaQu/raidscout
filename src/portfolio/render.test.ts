@@ -193,6 +193,73 @@ describe("renderPortfolio", () => {
     expect(html).not.toContain('<img class="swatch"');
   });
 
+  it("names a player's other characters on the one card", () => {
+    const ranked = rankCandidates([facts({ name: "Suricon" })], { guild: SUBSTITUTE, now: NOW });
+    const withAlts = ranked.map((r) => ({
+      ...r,
+      alsoPlays: ["Suricoo (Mage)", "Suricox (Rogue)"],
+    }));
+    const html = renderPortfolio(withAlts, { guild: SUBSTITUTE, generatedAt: NOW });
+
+    expect(html).toContain("also plays");
+    expect(html).toContain("Suricoo (Mage)");
+    expect(html).toContain("Suricox (Rogue)");
+  });
+
+  it("says nothing about other characters when there are none", () => {
+    expect(page([facts({ name: "Only" })])).not.toContain("also plays");
+  });
+
+  it("tells the story of how a person got here", () => {
+    const ranked = rankCandidates([facts({ name: "Tracked" })], {
+      guild: SUBSTITUTE,
+      now: NOW,
+      historyOf: () => [
+        {
+          at: "2026-11-28T10:00:00.000Z",
+          field: "interest",
+          from: "none",
+          to: "shortlisted",
+          why: null,
+        },
+        {
+          at: "2026-11-29T10:00:00.000Z",
+          field: "stage",
+          from: "seen",
+          to: "contacted",
+          why: null,
+        },
+      ],
+    });
+    const html = renderPortfolio(ranked, { guild: SUBSTITUTE, generatedAt: NOW });
+
+    expect(html).toContain("shortlisted 28 Nov");
+    expect(html).toContain("contacted 29 Nov");
+  });
+
+  it("calls a cleared shortlist unmarked rather than none", () => {
+    const ranked = rankCandidates([facts({ name: "Undone" })], {
+      guild: SUBSTITUTE,
+      now: NOW,
+      historyOf: () => [
+        {
+          at: "2026-11-28T10:00:00.000Z",
+          field: "interest",
+          from: "shortlisted",
+          to: "none",
+          why: null,
+        },
+      ],
+    });
+    expect(renderPortfolio(ranked, { guild: SUBSTITUTE, generatedAt: NOW })).toContain(
+      "unmarked 28 Nov",
+    );
+  });
+
+  it("says nothing where nothing has happened yet", () => {
+    expect(page([facts({ name: "Fresh" })])).not.toContain('class="trail"');
+  });
+
   it("shows caveats so the gaps are not invisible", () => {
     const html = page([facts({ name: "A" })], ["Guilds of WoW not covered"]);
     expect(html).toContain("Gaps in this sweep");

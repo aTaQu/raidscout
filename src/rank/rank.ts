@@ -8,8 +8,9 @@
 
 import type { GuildConfig, RosterNeed } from "../config/guild.js";
 import { matchNeed } from "../config/guild.js";
-import type { Interest, Stage } from "../ledger/ledger.js";
-import type { CandidateFacts } from "../sources/types.js";
+import { sortContacts } from "../enrich/contacts.js";
+import type { Interest, Stage, StateChange } from "../ledger/ledger.js";
+import type { CandidateFacts, ContactPoint } from "../sources/types.js";
 import type { ScheduleFit } from "./schedule-fit.js";
 import { scheduleFit } from "./schedule-fit.js";
 
@@ -42,6 +43,10 @@ export interface RankedCandidate {
   readonly contactVia: string | null;
   readonly reasons: readonly string[];
   readonly quality: number;
+  /** Other characters of the same person, for a card that speaks about a player not a toon. */
+  readonly alsoPlays: readonly string[];
+  /** Every recorded move on this person, oldest first, so a card can show how it got here. */
+  readonly trail: readonly StateChange[];
 }
 
 export interface RankOptions {
@@ -52,6 +57,8 @@ export interface RankOptions {
   readonly personOf?: (facts: CandidateFacts) => { interest: Interest; stage: Stage } | null;
   /** How we last reached them. A date alone does not say whether they can have seen it. */
   readonly contactVia?: (facts: CandidateFacts) => string | null;
+  /** Lookup into the ledger's audit trail. Empty for someone nothing has happened to. */
+  readonly historyOf?: (facts: CandidateFacts) => readonly StateChange[];
   readonly now?: Date;
 }
 
@@ -134,6 +141,7 @@ export function rankCandidates(
   const lookup = options.lastContactedAt ?? (() => null);
   const personLookup = options.personOf ?? (() => null);
   const viaLookup = options.contactVia ?? (() => null);
+  const historyLookup = options.historyOf ?? (() => []);
 
   const ranked = candidates.map<RankedCandidate>((facts) => {
     const fit = scheduleFit(facts.schedule, options.guild.raid);
@@ -161,21 +169,36 @@ export function rankCandidates(
       stage: person?.stage ?? null,
       contactVia,
       quality: qualityScore(facts),
+      alsoPlays: [],
+      trail: historyLookup(facts),
       reasons: buildReasons(facts, fit, need, options.guild, contactedAt, contactVia, now),
     };
   });
 
-  return ranked.sort((a, b) => {
-    const byGroup = GROUP_ORDER.indexOf(a.group) - GROUP_ORDER.indexOf(b.group);
-    if (byGroup !== 0) return byGroup;
+  return ranked.sort(compareRanked);
+}
 
-    const priority = (r: RankedCandidate) => r.need?.priority ?? 9;
-    const byNeed = priority(a) - priority(b);
-    if (byNeed !== 0) return byNeed;
+/** Need priority, with "no need at all" sorting behind every real one. */
+function priorityOf(candidate: RankedCandidate): number {
+  return candidate.need?.priority ?? 9;
+}
 
-    if (b.quality !== a.quality) return b.quality - a.quality;
-    return a.facts.displayName.localeCompare(b.facts.displayName);
-  });
+/**
+ * The order candidates are presented in: group, then how badly we need the class, then quality.
+ *
+ * Exported because collapsing characters onto one person changes which card is which, and the
+ * collapsed list has to be re-sorted by the same rule — a card ordered by one rule and captioned
+ * by another is how a "possible fit" ends up above someone who fills a named gap.
+ */
+export function compareRanked(a: RankedCandidate, b: RankedCandidate): number {
+  const byGroup = GROUP_ORDER.indexOf(a.group) - GROUP_ORDER.indexOf(b.group);
+  if (byGroup !== 0) return byGroup;
+
+  const byNeed = priorityOf(a) - priorityOf(b);
+  if (byNeed !== 0) return byNeed;
+
+  if (b.quality !== a.quality) return b.quality - a.quality;
+  return a.facts.displayName.localeCompare(b.facts.displayName);
 }
 
 /**
@@ -226,4 +249,108 @@ export function draftable(ranked: readonly RankedCandidate[]): RankedCandidate[]
       r.interest !== "tentative" &&
       (r.stage === null || r.stage === "seen"),
   );
+}
+
+/** The best parse a character has anywhere. Mythic counts the same as Heroic here: this only
+ * picks which of one player's characters to show, and the card prints both bands itself. */
+function bestParse(candidate: RankedCandidate): number {
+  const f = candidate.facts;
+  return Math.max(f.mythicParse ?? -1, f.heroicParse ?? -1, f.parsePercentile ?? -1);
+}
+
+/**
+ * Fold a player's characters into one card.
+ *
+ * A sweep sees characters; a raid leader messages people. Three rows for Suricoo's mage, priest
+ * and rogue are one decision, and showing them as three invites making it three times.
+ *
+ * The card leads with the character that argues best for the player — their raidable one first,
+ * then whichever carries the strongest parse — and names the rest. No facts are combined: the
+ * parse on the card belongs to the character shown, because a parse that is really the mage's
+ * must not appear to be the rogue's.
+ *
+ * `personIdOf` comes from the ledger, so only merges it holds collapse anything (ADR-0004).
+ * A character it has never seen is its own person and stays on its own card.
+ */
+export function collapseByPerson(
+  ranked: readonly RankedCandidate[],
+  personIdOf: (facts: CandidateFacts) => number | null,
+): RankedCandidate[] {
+  const groups: RankedCandidate[][] = [];
+  const byPerson = new Map<number, RankedCandidate[]>();
+
+  for (const candidate of ranked) {
+    const id = personIdOf(candidate.facts);
+    if (id === null) {
+      groups.push([candidate]);
+      continue;
+    }
+    const existing = byPerson.get(id);
+    if (existing === undefined) {
+      const fresh = [candidate];
+      byPerson.set(id, fresh);
+      groups.push(fresh);
+    } else {
+      existing.push(candidate);
+    }
+  }
+
+  const collapsed = groups.map((group) => {
+    if (group.length === 1) return group[0] as RankedCandidate;
+
+    const [lead] = [...group].sort((a, b) => {
+      const byGroup = GROUP_ORDER.indexOf(a.group) - GROUP_ORDER.indexOf(b.group);
+      if (byGroup !== 0) return byGroup;
+      const byNeed = priorityOf(a) - priorityOf(b);
+      if (byNeed !== 0) return byNeed;
+      return bestParse(b) - bestParse(a);
+    });
+    const head = lead as RankedCandidate;
+
+    const alsoPlays = group
+      .filter((c) => c !== head)
+      .map((c) =>
+        c.facts.className === null
+          ? c.facts.displayName
+          : `${c.facts.displayName} (${c.facts.className})`,
+      );
+
+    return {
+      ...head,
+      alsoPlays,
+      facts: { ...head.facts, contacts: pooledContacts(group, head) },
+    };
+  });
+
+  return collapsed.sort(compareRanked);
+}
+
+/**
+ * Every way to reach the player, gathered from all their characters.
+ *
+ * A handle reaches the person, not the character it was advertised on: if the alt's advert carried
+ * the Discord handle and the main carried nothing, the card for the main must still show it, or
+ * the draft offers in-game mail while the handle sits one row away unused.
+ *
+ * In-game addresses are the exception and only the shown character's is kept, because that one
+ * really is per-character — whispering the rogue is not whispering the mage.
+ */
+function pooledContacts(
+  group: readonly RankedCandidate[],
+  head: RankedCandidate,
+): readonly ContactPoint[] {
+  const seen = new Set<string>();
+  const pooled: ContactPoint[] = [];
+
+  for (const candidate of group) {
+    for (const contact of candidate.facts.contacts) {
+      if (contact.kind === "in-game" && candidate !== head) continue;
+      const key = `${contact.kind}:${contact.value.toLowerCase()}`;
+      if (seen.has(key)) continue;
+      seen.add(key);
+      pooled.push(contact);
+    }
+  }
+
+  return sortContacts(pooled);
 }

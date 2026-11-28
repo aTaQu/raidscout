@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import type { Alias, CharacterIdentity } from "../identity/identity.js";
+import type { Alias, CandidateKey, CharacterIdentity } from "../identity/identity.js";
 import { candidateKey, normaliseAlias } from "../identity/identity.js";
 import { Ledger } from "./ledger.js";
 
@@ -270,5 +270,176 @@ describe("declined", () => {
 
     expect(ledger.readyForOutreach()).toEqual([]);
     expect(ledger.awaitingThreadCheck()).toEqual([]);
+  });
+});
+
+describe("merging characters into one person", () => {
+  const MAIN: CharacterIdentity = { region: "eu", realm: "Tarren Mill", name: "Miraixx" };
+  const ALT: CharacterIdentity = { region: "eu", realm: "Tarren Mill", name: "Miraix" };
+
+  function pair() {
+    const main = ledger.recordSighting({ identity: MAIN, venue: "raiderio", at: DAY_ONE });
+    const alt = ledger.recordSighting({ identity: ALT, venue: "raiderio", at: DAY_ONE });
+    return { main: main.key, alt: alt.key };
+  }
+
+  it("puts both characters under one person", () => {
+    const { main, alt } = pair();
+    const { personId } = ledger.mergeCharacters(main, alt);
+
+    expect(
+      ledger
+        .charactersOf(personId)
+        .map((c) => c.key)
+        .sort(),
+    ).toEqual([alt, main].sort());
+    expect(ledger.personFor(alt)?.id).toBe(personId);
+  });
+
+  it("keeps the further-along stage, so a merge never loses a conversation", () => {
+    const { main, alt } = pair();
+    ledger.setStage(alt, "replied");
+
+    const { personId } = ledger.mergeCharacters(main, alt);
+    expect(ledger.getPerson(personId)?.stage).toBe("replied");
+  });
+
+  it("keeps a shortlist held on either side", () => {
+    const { main, alt } = pair();
+    ledger.setInterest(alt, "shortlisted");
+
+    const { personId } = ledger.mergeCharacters(main, alt);
+    expect(ledger.getPerson(personId)?.interest).toBe("shortlisted");
+  });
+
+  it("carries the alt's contacts over, so writing to one is writing to them", () => {
+    const { main, alt } = pair();
+    ledger.recordContact(alt, { channel: "discord", at: DAY_TWO });
+
+    ledger.mergeCharacters(main, alt);
+    expect(ledger.lastContactedAt(main)?.toISOString()).toBe(DAY_TWO.toISOString());
+  });
+
+  it("is a no-op when they are already the same person", () => {
+    const { main, alt } = pair();
+    const first = ledger.mergeCharacters(main, alt);
+    expect(ledger.mergeCharacters(main, alt).personId).toBe(first.personId);
+  });
+
+  it("refuses an unknown character rather than inventing one", () => {
+    const { main } = pair();
+    expect(() => ledger.mergeCharacters(main, "eu/kazzak/nobody" as never)).toThrow(/no candidate/);
+  });
+});
+
+describe("splitting a merge back apart", () => {
+  it("gives the character its own person again", () => {
+    const main = ledger.recordSighting({
+      identity: { region: "eu", realm: "Tarren Mill", name: "Miraixx" },
+      venue: "raiderio",
+      at: DAY_ONE,
+    });
+    const alt = ledger.recordSighting({
+      identity: { region: "eu", realm: "Tarren Mill", name: "Miraix" },
+      venue: "raiderio",
+      at: DAY_ONE,
+    });
+    ledger.mergeCharacters(main.key, alt.key);
+
+    const { personId } = ledger.splitCharacter(alt.key);
+
+    expect(personId).not.toBe(ledger.personFor(main.key)?.id);
+    expect(ledger.charactersOf(personId).map((c) => c.key)).toEqual([alt.key]);
+  });
+
+  it("does nothing to a character that was never merged", () => {
+    const { key } = ledger.recordSighting({ identity: ROAMS, venue: "raiderio", at: DAY_ONE });
+    const before = ledger.personFor(key)?.id;
+    expect(ledger.splitCharacter(key).personId).toBe(before);
+  });
+});
+
+describe("history", () => {
+  it("records every move on both axes with its reason", () => {
+    const { key } = ledger.recordSighting({ identity: ROAMS, venue: "raiderio", at: DAY_ONE });
+    ledger.setInterest(key, "shortlisted", "strong parse");
+    ledger.setStage(key, "contacted", "wrote on discord");
+
+    const person = ledger.personFor(key);
+    const trail = ledger.history(person?.id ?? 0);
+
+    expect(trail.map((h) => [h.field, h.from, h.to, h.why])).toEqual([
+      ["interest", "none", "shortlisted", "strong parse"],
+      ["stage", "seen", "contacted", "wrote on discord"],
+    ]);
+  });
+
+  it("does not record a move that changed nothing", () => {
+    const { key } = ledger.recordSighting({ identity: ROAMS, venue: "raiderio", at: DAY_ONE });
+    ledger.setInterest(key, "none");
+    expect(ledger.history(ledger.personFor(key)?.id ?? 0)).toEqual([]);
+  });
+});
+
+describe("follow-ups", () => {
+  it("lists people whose chase date has arrived", () => {
+    const { key } = ledger.recordSighting({ identity: ROAMS, venue: "raiderio", at: DAY_ONE });
+    ledger.setFollowUp(key, DAY_TWO);
+
+    expect(ledger.due(new Date("2026-11-21T12:00:00.000Z")).map((p) => p.displayName)).toEqual([
+      "Roams",
+    ]);
+  });
+
+  it("does not chase someone whose date has not come", () => {
+    const { key } = ledger.recordSighting({ identity: ROAMS, venue: "raiderio", at: DAY_ONE });
+    ledger.setFollowUp(key, new Date("2026-12-25T00:00:00.000Z"));
+    expect(ledger.due(DAY_TWO)).toEqual([]);
+  });
+
+  it.each([
+    ["they declined", (key: CandidateKey) => ledger.setStage(key, "declined")],
+    ["they joined", (key: CandidateKey) => ledger.setStage(key, "joined")],
+    ["we passed", (key: CandidateKey) => ledger.setInterest(key, "passed")],
+  ])("stops chasing once it is settled: %s", (_label, settle) => {
+    const { key } = ledger.recordSighting({ identity: ROAMS, venue: "raiderio", at: DAY_ONE });
+    ledger.setFollowUp(key, DAY_TWO);
+    settle(key);
+    expect(ledger.due(new Date("2026-12-01T00:00:00.000Z"))).toEqual([]);
+  });
+
+  it.each(["replied", "trial"] as const)(
+    "flags a %s conversation that went quiet too, not just an unanswered one",
+    (stage) => {
+      const { key } = ledger.recordSighting({ identity: ROAMS, venue: "raiderio", at: DAY_ONE });
+      ledger.recordContact(key, { channel: "discord", at: DAY_ONE });
+      ledger.setStage(key, stage);
+
+      const quiet = ledger.goneQuiet(new Date("2026-12-05T00:00:00.000Z"), 7);
+      expect(quiet.map((p) => p.displayName)).toEqual(["Roams"]);
+    },
+  );
+
+  it("does not flag a conversation that has settled", () => {
+    const { key } = ledger.recordSighting({ identity: ROAMS, venue: "raiderio", at: DAY_ONE });
+    ledger.recordContact(key, { channel: "discord", at: DAY_ONE });
+    ledger.setStage(key, "joined");
+    expect(ledger.goneQuiet(new Date("2026-12-05T00:00:00.000Z"), 7)).toEqual([]);
+  });
+
+  it("flags a conversation that has gone quiet with nothing scheduled", () => {
+    const { key } = ledger.recordSighting({ identity: ROAMS, venue: "raiderio", at: DAY_ONE });
+    ledger.recordContact(key, { channel: "discord", at: DAY_ONE });
+
+    const quiet = ledger.goneQuiet(new Date("2026-12-05T00:00:00.000Z"), 7);
+    expect(quiet.map((p) => p.displayName)).toEqual(["Roams"]);
+  });
+
+  it("does not flag one that has a chase booked", () => {
+    const { key } = ledger.recordSighting({ identity: ROAMS, venue: "raiderio", at: DAY_ONE });
+    ledger.recordContact(key, { channel: "discord", at: DAY_ONE });
+    ledger.setFollowUp(key, new Date("2026-12-10T00:00:00.000Z"));
+
+    expect(ledger.goneQuiet(new Date("2026-12-05T00:00:00.000Z"), 7)).toEqual([]);
   });
 });

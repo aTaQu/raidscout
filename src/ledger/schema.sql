@@ -1,7 +1,7 @@
 -- The candidate ledger. Holds other people's contact details: never committed, never synced.
 --
 -- The unit of conversation is a PERSON, not a character. One person may play several characters,
--- and writing to one of them is writing to all of them (ADR-0014, superseding ADR-0002's claim
+-- and writing to one of them is writing to all of them (ADR-0004, superseding ADR-0002's claim
 -- that a candidate is a character).
 
 CREATE TABLE IF NOT EXISTS person (
@@ -11,7 +11,7 @@ CREATE TABLE IF NOT EXISTS person (
   interest      TEXT NOT NULL DEFAULT 'none',
   -- Where the CONVERSATION is: seen | contacted | replied | trial | joined | declined.
   -- Two axes rather than one, so "we want them, they have not answered" is expressible and
-  -- logging a contact cannot erase a shortlist mark (ADR-0015).
+  -- logging a contact cannot erase a shortlist mark (ADR-0005).
   stage         TEXT NOT NULL DEFAULT 'seen',
   -- When to chase. Null means nothing is owed.
   follow_up_at  TEXT,

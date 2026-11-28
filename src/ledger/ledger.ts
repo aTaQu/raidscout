@@ -22,13 +22,10 @@ export const STAGES = ["seen", "contacted", "replied", "trial", "joined", "decli
  * the conversation's position, and their verdict. They competed for one slot, so logging a contact
  * overwrote a shortlist mark, and "they turned us down" had to be squeezed into the same enum as
  * "we like them". Splitting it makes "we want them, they have not answered" expressible, which is
- * the ordinary case (ADR-0015).
+ * the ordinary case (ADR-0005).
  */
 export type Venue = "raiderio" | "guildsofwow" | "discord" | "warcraftlogs";
 export type ContactChannel = "discord" | "battlenet" | "guildsofwow" | "raiderio" | "in-game";
-
-/** Stages where the conversation is over. */
-const CLOSED_STAGES: readonly Stage[] = ["joined", "declined"];
 
 export interface Person {
   readonly id: number;
@@ -369,14 +366,24 @@ export class Ledger {
     return rows.map(toPerson);
   }
 
-  /** Conversations with no answer and nothing scheduled, oldest first. */
+  /**
+   * Conversations that have gone quiet with nothing scheduled, oldest first.
+   *
+   * Any stage that is not settled counts, not just `contacted`. A trial nobody has followed up on
+   * and a reply nobody answered are the same silent drop one step further along, and they are the
+   * ones most expensive to lose — someone who answered is someone who was interested.
+   *
+   * This is the safety net for the deliberate absence of an automatic chase date: nothing books a
+   * follow-up on your behalf, so something has to notice when none was booked.
+   */
   goneQuiet(asOf: Date, days: number): Person[] {
     const cutoff = new Date(asOf.getTime() - days * 86_400_000).toISOString();
     const rows = this.#db
       .prepare(
         `SELECT p.*, MAX(k.sent_at) AS last_sent FROM person p
            JOIN contact k ON k.person_id = p.id
-          WHERE p.stage = 'contacted' AND p.follow_up_at IS NULL AND p.interest != 'passed'
+          WHERE p.stage NOT IN ('joined', 'declined')
+            AND p.follow_up_at IS NULL AND p.interest != 'passed'
           GROUP BY p.id HAVING last_sent < ?
           ORDER BY last_sent`,
       )
@@ -443,7 +450,7 @@ export class Ledger {
    * decision — if either side was shortlisted or contacted, the merged person is.
    *
    * Only ever called with something authoritative, such as Raider.IO's declared main. A shared
-   * handle merely suggests, and suggestions go to `suspectedAltLinks` for a human (ADR-0014).
+   * handle merely suggests, and suggestions go to `suspectedAltLinks` for a human (ADR-0004).
    */
   mergeCharacters(mainKey: CandidateKey, altKey: CandidateKey): { personId: number } {
     const main = this.personFor(mainKey);

@@ -1,5 +1,9 @@
 # A candidate is a person, keyed on character identity with handles as aliases
 
+> **Partly superseded by [ADR-0004](0004-a-person-owns-characters.md).** The key stays exactly as
+> described here. What moved is everything that belongs to the human — interest, stage, contacts,
+> follow-ups — which now hangs off a `person` that owns one or more of these characters.
+
 The same raider shows up as `Fluoroquin-Silvermoon` in a Discord post, as a Raider.IO recruitment
 profile whose caption reads `disc: _remien`, and as a Guilds of WoW application under a Battle.net
 tag. The ledger has to collapse those into one row, because its entire value is answering "have we

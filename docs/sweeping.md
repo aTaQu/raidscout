@@ -24,11 +24,15 @@ npm run decide -- --accept "Thistlebrook" --tentative "Ahildan" --pass "Hypercub
 Names are matched against the ledger. A name on two realms is **refused**, not guessed — pass the
 full `eu/realm/name` key instead.
 
-| Mark | State | What happens next sweep |
+| Mark | Interest | What happens next sweep |
 |---|---|---|
 | ✓ accept | `shortlisted` | Still listed, and a draft is written |
 | ? tentative | `tentative` | Still listed, badged "you marked this tentative", button pre-pressed, **no draft** |
 | ✗ pass | `passed` | Gone. Never appears again |
+
+These three set **interest** — our verdict. What has happened between us is a separate axis,
+**stage**, and the two never overwrite each other: logging a message to someone you shortlisted
+leaves them shortlisted (ADR-0005). The card shows both.
 
 Tentative is the one worth explaining. It is in the no-draft list for the opposite reason to the
 others: not because the answer is settled but because it explicitly is not. A maybe that gets
@@ -57,19 +61,83 @@ npm run decide -- --joined "Maidson"
 npm run decide -- --declined "Kriskoxd"
 ```
 
-| State | Meaning | Still in sweeps? |
-|---|---|---|
-| `contacted` | We wrote, no answer yet | Yes, badged with channel and date |
-| `replied` | They answered | Yes |
-| `trial` | Raiding with us on trial | Yes |
-| `joined` | In the guild | **No** |
-| `declined` | **They** said no | **No** |
-| `passed` | **We** said no | **No** |
+| Value | Axis | Meaning | Still in sweeps? |
+|---|---|---|---|
+| `contacted` | stage | We wrote, no answer yet | Yes, badged with channel and date |
+| `replied` | stage | They answered | Yes |
+| `trial` | stage | Raiding with us on trial | Yes |
+| `joined` | stage | In the guild | **No** |
+| `declined` | stage | **They** said no | **No** |
+| `passed` | interest | **We** said no | **No** |
 
 `declined` and `passed` are kept apart on purpose. Both close the candidate, but someone who
 turned you down over timing or a competing offer may be worth asking again next tier, whereas one
 you rejected is a judgement that still stands. Collapsing them into a single "no" loses the reason,
 and the reason is the only part you will want back in six months.
+
+## Chasing: the pipeline page
+
+The sweep answers "who is new today". This answers "who am I talking to, and what do I owe them":
+
+```bash
+npm run pipeline
+```
+
+It reads the ledger and nothing else — no captures, no network — and writes
+`data/pipeline-<date>.html`: conversations owed an answer first (a chase date that has passed, or
+silence with nothing booked), then the live ones, then shortlists nobody has written to, then what
+has settled. Book a chase with:
+
+```bash
+npm run decide -- --chase "Maidson" --follow-up 2026-12-05
+```
+
+Without a chase date, a conversation that gets no reply simply sits — which is how somebody went a
+month unanswered and nobody noticed. The page flags those as **no answer** after a week.
+
+## One card per player, not per character
+
+A player advertising three characters used to produce three cards and invite the same decision
+three times. Now characters are grouped onto the person who plays them, and the card leads with
+the one that argues best for them — raidable first, then the strongest parse — and names the rest
+as *also plays*.
+
+Grouping only happens where the ledger holds a merge, and a merge only comes from a declaration:
+a Raider.IO profile naming its `main_character`, which is the player's own word (ADR-0004). A
+shared Discord handle merely suspects an alt and waits for you. Capture declarations by passing a
+captures file:
+
+```bash
+npm run sweep -- --raiderio data/raiderio-search.json --captures data/captures.json
+```
+
+```json
+[
+  {
+    "region": "eu",
+    "realm": "antonidas",
+    "name": "gypsum",
+    "battletag": "Gyp#21433",
+    "discord": "gypsum",
+    "characterCustomizations": { "main_character": "Dawoop" }
+  }
+]
+```
+
+Everything in a capture is optional except region, realm and name. A bare `main_character` means
+the alt's own realm; `Name-Realm` names another, and the realm may be spelled either way —
+`Marrowpriest-twisting-nether` and `Marrowpriest-Twisting Nether` resolve to the same character.
+Captures are also where battletags and Discord handles come from, since the public API carries
+neither. `fixtures/raiderio/captures-sample.json` is a worked example with invented names.
+
+A declaration the sweep cannot act on is reported rather than ignored: unreadable entries and ones
+naming a character this sweep never saw both land in the caveats, because silence there looks
+exactly like "this player has no alts".
+
+**There is no recorded snippet for producing this file yet.** The fields come off the Raider.IO
+character page rather than the search results, and the console recipe for that endpoint has not
+been written down — so today the file is assembled by hand for the handful of candidates worth it.
+Writing that recipe is the next useful thing here.
 
 ## Capturing Raider.IO
 
@@ -110,6 +178,9 @@ with that question. That split is the single most important thing the portfolio 
 - **The Warcraft Logs webhook.** The listing can push new matching players to a Discord webhook.
   Nothing is set, so there is nothing to ingest. This is the only push signal across any venue and
   is worth turning on.
+- **A capture recipe for character profiles.** `--captures` reads the file; nothing yet produces
+  it. Until that recipe exists, battletags, Discord handles and declared mains only arrive for
+  candidates somebody typed in by hand.
 
 ## The order things happen in, and why
 
@@ -120,6 +191,8 @@ with that question. That split is the single most important thing the portfolio 
 3. **Enrich** from Raider.IO's public API for class, spec, role, item level and M+ score. Pass
    `--no-enrich` to skip; the portfolio then says so in its caveats.
 4. **Record** every sighting in the ledger, so tomorrow's sweep knows who it has already seen.
-5. **Rank** into four groups. The groups are differences in kind, not points on a scale — see
+5. **Merge** declared alts onto their main. Only declarations, never a hunch (ADR-0004).
+6. **Rank** into four groups. The groups are differences in kind, not points on a scale — see
    `src/rank/schedule-fit.ts` for why availability is never scored as a number.
-6. **Write** the portfolio, the drafts and the thread-check list.
+7. **Collapse** each player's characters onto one card.
+8. **Write** the portfolio, the drafts and the thread-check list.

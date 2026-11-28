@@ -1,0 +1,23 @@
+[
+  {
+    "region": "eu",
+    "realm": "tarren-mill",
+    "name": "Thistlebrook",
+    "battletag": "Thistle#2143",
+    "discord": "thistlebrook",
+    "characterCustomizations": { "main_character": "Thistlerogue" }
+  },
+  {
+    "region": "eu",
+    "realm": "Twisting Nether",
+    "name": "Marrowdusk",
+    "discord": "marrow.dusk",
+    "characterCustomizations": { "main_character": "Marrowpriest-twisting-nether" }
+  },
+  {
+    "region": "eu",
+    "realm": "kazzak",
+    "name": "Quillfeather",
+    "battletag": "Quill#1192"
+  }
+]

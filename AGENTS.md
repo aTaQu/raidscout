@@ -54,6 +54,12 @@ applies (ADR drift, scope adherence, test coverage, security, codebase-map drift
   argument; its tests run entirely against `fixtures/`.
 - **Candidate identity goes through `src/identity`.** Never key a candidate on a bare character
   name, and never on a Discord handle alone (ADR-0002).
+- **Characters merge onto a person only from a declaration, never a heuristic.** A Raider.IO
+  profile naming its `main_character` merges; a shared handle goes to `suspectedAltLinks` for a
+  human. A merge is separable with `splitCharacter`, which does not restore the history it pooled
+  (ADR-0004).
+- **Interest and stage never overwrite each other.** Our verdict and what has happened between us
+  are two columns, and recording a message leaves a shortlist intact (ADR-0005).
 - **Nothing drafts an offer for a candidate who is not in `ledger.readyForOutreach()`.** Officers
   have been messaging people by hand since before this tool existed, so "the ledger has no contact"
   is not the same as "nobody has spoken to them". A candidate is cleared only once their venue
