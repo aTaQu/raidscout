@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { SUBSTITUTE } from "../config/guild.js";
 import { rankCandidates } from "../rank/rank.js";
 import type { CandidateFacts } from "../sources/types.js";
-import { draftAll, draftMessage, renderQueue } from "./draft.js";
+import { draftAll, draftMessage, ordinal, renderQueue } from "./draft.js";
 
 const NOW = new Date("2026-11-28T12:00:00.000Z");
 
@@ -134,5 +134,33 @@ describe("renderQueue", () => {
 
   it("handles an empty queue", () => {
     expect(renderQueue([], SUBSTITUTE)).toContain("Nothing to send");
+  });
+});
+
+describe("ordinal", () => {
+  it("spells the common percentiles correctly", () => {
+    expect([1, 2, 3, 4, 21, 42, 83, 91, 99, 100].map(ordinal)).toEqual([
+      "1st",
+      "2nd",
+      "3rd",
+      "4th",
+      "21st",
+      "42nd",
+      "83rd",
+      "91st",
+      "99th",
+      "100th",
+    ]);
+  });
+
+  it("gets the teens right, where the simple rule fails", () => {
+    expect([11, 12, 13, 111, 112, 113].map(ordinal)).toEqual([
+      "11th",
+      "12th",
+      "13th",
+      "111th",
+      "112th",
+      "113th",
+    ]);
   });
 });

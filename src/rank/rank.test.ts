@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { SUBSTITUTE } from "../config/guild.js";
+import type { Interest } from "../ledger/ledger.js";
 import type { CandidateFacts } from "../sources/types.js";
 import {
   collapseByPerson,
@@ -435,5 +436,69 @@ describe("collapseByPerson pools what reaches the player", () => {
     const collapsed = collapseByPerson(ranked, (f) => (f.displayName === "Needed" ? null : 3));
     expect(collapsed).toEqual([...collapsed].sort(compareRanked));
     expect(collapsed[0]?.facts.displayName).toBe("Needed");
+  });
+});
+
+describe("draftable, once you have ticked someone", () => {
+  const unknownSchedule = { kind: "unknown" } as const;
+
+  function marked(over: Partial<CandidateFacts> & { name: string }, interest: Interest) {
+    return rankCandidates([candidate(over)], {
+      ...opts,
+      personOf: () => ({ interest, stage: "seen" }),
+    });
+  }
+
+  it("drafts for an accepted candidate we never asked about availability", () => {
+    const ranked = marked(
+      { name: "Asked", className: "Mage", role: "dps", schedule: unknownSchedule },
+      "shortlisted",
+    );
+    expect(ranked[0]?.group).toBe("ask-availability");
+    expect(draftable(ranked).map((r) => r.facts.displayName)).toEqual(["Asked"]);
+  });
+
+  it("drafts for an accepted candidate who fills no gap we named", () => {
+    const ranked = marked({ name: "Spare", className: "Druid", role: "dps" }, "shortlisted");
+    expect(ranked[0]?.group).toBe("no-need");
+    expect(draftable(ranked)).toHaveLength(1);
+  });
+
+  it("still drafts for an obvious fit nobody has marked", () => {
+    const ranked = rankCandidates(
+      [candidate({ name: "Fits", className: "Mage", role: "dps" })],
+      opts,
+    );
+    expect(draftable(ranked)).toHaveLength(1);
+  });
+
+  it("still writes nothing for an unmarked candidate we have not asked about availability", () => {
+    const ranked = rankCandidates(
+      [candidate({ name: "Unknown", className: "Mage", role: "dps", schedule: unknownSchedule })],
+      opts,
+    );
+    expect(draftable(ranked)).toEqual([]);
+  });
+
+  it("still writes nothing for a tentative mark, however good the fit", () => {
+    const ranked = marked({ name: "Maybe", className: "Mage", role: "dps" }, "tentative");
+    expect(draftable(ranked)).toEqual([]);
+  });
+
+  it("still writes nothing for someone we passed on", () => {
+    const ranked = marked({ name: "No", className: "Mage", role: "dps" }, "passed");
+    expect(draftable(ranked)).toEqual([]);
+  });
+
+  it("still writes nothing for an accepted candidate already written to", () => {
+    const ranked = rankCandidates(
+      [candidate({ name: "Done", className: "Mage", role: "dps", schedule: unknownSchedule })],
+      {
+        ...opts,
+        personOf: () => ({ interest: "shortlisted", stage: "contacted" }),
+        lastContactedAt: () => new Date("2026-11-20T00:00:00.000Z"),
+      },
+    );
+    expect(draftable(ranked)).toEqual([]);
   });
 });

@@ -235,15 +235,22 @@ export function partitionDecided(ranked: readonly RankedCandidate[]): {
 /**
  * Candidates worth drafting a message to.
  *
- * Schedule-confirmed, never contacted, we have not already said no, the conversation has not
- * started, and they are not a deliberate maybe. `tentative` is excluded for the opposite reason
- * to the rest: not because the answer is settled but because it explicitly is not, and a maybe
- * that gets auto-drafted stops being a maybe.
+ * Either of two things earns a draft: the sweep put them in `ready`, or you shortlisted them.
+ * The group was the only gate at first, which made the tick almost inert — 37 accepts produced
+ * one draft, because the other 36 were people whose availability we had not asked about. But the
+ * group decides what the message *says*, not whether to send one: `draftMessage` already opens
+ * with the midday question for anyone whose schedule is unknown. An explicit accept is you saying
+ * "write to this person", and it outranks our own guess at fit.
+ *
+ * The rest still disqualifies: never contacted, we have not already said no, the conversation has
+ * not started, and they are not a deliberate maybe. `tentative` is excluded for the opposite
+ * reason to the rest — not because the answer is settled but because it explicitly is not, and a
+ * maybe that gets auto-drafted stops being a maybe.
  */
 export function draftable(ranked: readonly RankedCandidate[]): RankedCandidate[] {
   return ranked.filter(
     (r) =>
-      r.group === "ready" &&
+      (r.group === "ready" || r.interest === "shortlisted") &&
       r.contactedAt === null &&
       r.interest !== "passed" &&
       r.interest !== "tentative" &&

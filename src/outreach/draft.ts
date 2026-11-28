@@ -32,7 +32,7 @@ function opener(candidate: RankedCandidate): string {
 function hook(candidate: RankedCandidate): string | null {
   const f = candidate.facts;
   if (f.parsePercentile !== null && f.parsePercentile >= 80) {
-    return `Your parses stood out (${f.parsePercentile.toFixed(0)}th percentile), which is why I'm writing rather than mass-messaging.`;
+    return `Your parses stood out (${ordinal(Math.round(f.parsePercentile))} percentile), which is why I'm writing rather than mass-messaging.`;
   }
   if (f.raidProgress !== null) {
     return `${f.raidProgress} is right where we are, so you'd step straight into progression rather than catching up.`;
@@ -41,6 +41,25 @@ function hook(candidate: RankedCandidate): string | null {
     return `${Math.round(f.mythicPlusScore)} M+ says you play a lot more than two nights a week.`;
   }
   return null;
+}
+
+/**
+ * "91st", not "91th". These go to real people who raid at a high level, and a tool that cannot
+ * spell a percentile reads as a mass-mailer — which is the one thing the message claims not to be.
+ */
+export function ordinal(n: number): string {
+  const lastTwo = n % 100;
+  if (lastTwo >= 11 && lastTwo <= 13) return `${n}th`;
+  switch (n % 10) {
+    case 1:
+      return `${n}st`;
+    case 2:
+      return `${n}nd`;
+    case 3:
+      return `${n}rd`;
+    default:
+      return `${n}th`;
+  }
 }
 
 function ask(candidate: RankedCandidate): string {
