@@ -60,6 +60,9 @@ applies (ADR drift, scope adherence, test coverage, security, codebase-map drift
   (ADR-0004).
 - **Interest and stage never overwrite each other.** Our verdict and what has happened between us
   are two columns, and recording a message leaves a shortlist intact (ADR-0005).
+- **Nothing books a follow-up on the operator's behalf.** `follow_up_at` holds dates a human
+  chose; silence is caught by `goneQuiet` instead. No defaulting a chase date on contact
+  (ADR-0006).
 - **Nothing drafts an offer for a candidate who is not in `ledger.readyForOutreach()`.** Officers
   have been messaging people by hand since before this tool existed, so "the ledger has no contact"
   is not the same as "nobody has spoken to them". A candidate is cleared only once their venue

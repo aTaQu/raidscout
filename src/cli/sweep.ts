@@ -53,10 +53,15 @@ async function main(): Promise<void> {
   const ledgerPath = flag("ledger") ?? "data/ledger.sqlite";
   const capturesFile = flag("captures");
   const skipEnrich = process.argv.includes("--no-enrich");
+  // Warcraft Logs rate-limits by IP and the limit is shared with every other tool on this
+  // machine. When it is spent, the rest of the sweep is still worth running.
+  const skipParses = process.argv.includes("--no-parses");
   const now = new Date();
 
   if (raiderioFile === null && discordFile === null) {
-    console.error("usage: sweep --raiderio <search.json> --discord <feed.txt> [--no-enrich]");
+    console.error(
+      "usage: sweep --raiderio <search.json> --discord <feed.txt> [--captures <c.json>] [--no-enrich] [--no-parses]",
+    );
     console.error("at least one source is required; see docs/sweeping.md for capture steps");
     process.exitCode = 1;
     return;
@@ -125,7 +130,9 @@ async function main(): Promise<void> {
     }
     const wclId = process.env.WCL_CLIENT_ID;
     const wclSecret = process.env.WCL_CLIENT_SECRET;
-    if (wclId === undefined || wclSecret === undefined || wclId === "" || wclSecret === "") {
+    if (skipParses) {
+      caveats.push("Warcraft Logs was not queried, so nobody has parse percentiles.");
+    } else if (wclId === undefined || wclSecret === undefined || wclId === "" || wclSecret === "") {
       caveats.push("No Warcraft Logs credentials in .env, so nobody has parse percentiles.");
     } else {
       const cachePath = join(outDir, "parse-cache.json");

@@ -15,6 +15,16 @@ Outputs land in `data/`, which is gitignored because they hold other people's co
 | `send-queue-<date>.md` | One draft per ready candidate. **Nothing is sent** |
 | `thread-check-<date>.md` | Who still needs their venue inbox checked before any draft goes out |
 
+Two flags matter when a venue is unavailable rather than when you are experimenting:
+
+| Flag | What it skips | When |
+|---|---|---|
+| `--no-parses` | Warcraft Logs only | Its rate limit is per IP and shared with every other tool on the machine. The rest of the sweep is still worth running |
+| `--no-enrich` | Raider.IO's public API *and* Warcraft Logs | Offline, or replaying a capture. Class and spec still come from the venue; item level and M+ score do not |
+
+Either way the portfolio says in its caveats what it could not fetch, so a thin page is never
+mistaken for a weak field.
+
 Then record what you decided:
 
 ```bash
@@ -92,8 +102,10 @@ has settled. Book a chase with:
 npm run decide -- --chase "Maidson" --follow-up 2026-12-05
 ```
 
-Without a chase date, a conversation that gets no reply simply sits — which is how somebody went a
-month unanswered and nobody noticed. The page flags those as **no answer** after a week.
+Nothing books a chase date for you (ADR-0006): `due()` holds only dates you chose, which is what
+makes "owed an answer" worth opening. Silence is caught separately — any unsettled conversation
+last written to over a week ago with nothing booked is flagged **no answer**, whether it is an
+unanswered first message, a reply you never came back to, or a trial nobody followed up on.
 
 ## One card per player, not per character
 

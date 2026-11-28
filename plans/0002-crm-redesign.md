@@ -56,9 +56,8 @@ Cheapest work, fixes live data loss. Mostly sequential: every criterion touches 
       - **No default chase date on contact.** An automatic date is the tool inventing a commitment
         nobody made, and then nagging about it. Instead `goneQuiet(asOf, days)` finds conversations
         written to over a week ago with nothing booked — the same safety net without the fiction,
-        and it covers `replied` and `trial` too, not just an unanswered first message. The two
-        could be made to coexist by marking a date's provenance (auto versus operator-set), so
-        this is a design call rather than an impossibility. **Worth a second opinion.**
+        and it covers `replied` and `trial` too, not just an unanswered first message. Raised with
+        David and **settled: keep it as built** (ADR-0006).
       - **Overdue lives on the pipeline page, not the sweep.** Phase 4 argues for a separate page
         and that argument won; the sweep stays "who is new today".
 

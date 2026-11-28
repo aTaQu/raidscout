@@ -374,7 +374,7 @@ export class Ledger {
    * ones most expensive to lose — someone who answered is someone who was interested.
    *
    * This is the safety net for the deliberate absence of an automatic chase date: nothing books a
-   * follow-up on your behalf, so something has to notice when none was booked.
+   * follow-up on your behalf (ADR-0006), so something has to notice when none was booked.
    */
   goneQuiet(asOf: Date, days: number): Person[] {
     const cutoff = new Date(asOf.getTime() - days * 86_400_000).toISOString();
