@@ -217,7 +217,14 @@ describe("partitionDecided", () => {
   });
 
   it("keeps someone mid-conversation, since that is not a closed answer", () => {
-    for (const state of ["contacted", "replied", "trial", "shortlisted", "seen"] as const) {
+    for (const state of [
+      "contacted",
+      "replied",
+      "trial",
+      "shortlisted",
+      "seen",
+      "tentative",
+    ] as const) {
       const ranked = rankCandidates([candidate({ name: "Open", role: "healer" })], {
         ...opts,
         stateOf: () => state,
@@ -257,6 +264,14 @@ describe("draftable", () => {
       );
       expect(draftable(ranked), `state ${state}`).toEqual([]);
     }
+  });
+
+  it("never drafts for a tentative candidate, because a maybe is not a yes", () => {
+    const ranked = rankCandidates(
+      [candidate({ name: "Maybe", className: "Priest", role: "healer" })],
+      { ...opts, stateOf: () => "tentative" },
+    );
+    expect(draftable(ranked)).toEqual([]);
   });
 
   it("still drafts for a shortlisted candidate, which is a yes rather than a decision to stop", () => {

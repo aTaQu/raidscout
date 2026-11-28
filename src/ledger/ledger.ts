@@ -8,6 +8,8 @@ import { candidateKey, parseCandidateKey } from "../identity/identity.js";
 export const CANDIDATE_STATES = [
   "seen",
   "shortlisted",
+  /** A maybe. Keeps appearing in sweeps, but never gets a draft written until it is resolved. */
+  "tentative",
   "contacted",
   "replied",
   "trial",

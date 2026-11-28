@@ -18,12 +18,22 @@ Outputs land in `data/`, which is gitignored because they hold other people's co
 Then record what you decided:
 
 ```bash
-npm run decide -- --accept "Thistlebrook, Ahildan" --pass "Hypercube"
+npm run decide -- --accept "Thistlebrook" --tentative "Ahildan" --pass "Hypercube"
 ```
 
 Names are matched against the ledger. A name on two realms is **refused**, not guessed — pass the
-full `eu/realm/name` key instead. Accepted candidates become `shortlisted`; passed ones become
-`passed` and never appear in a future sweep.
+full `eu/realm/name` key instead.
+
+| Mark | State | What happens next sweep |
+|---|---|---|
+| ✓ accept | `shortlisted` | Still listed, and a draft is written |
+| ? tentative | `tentative` | Still listed, badged "you marked this tentative", button pre-pressed, **no draft** |
+| ✗ pass | `passed` | Gone. Never appears again |
+
+Tentative is the one worth explaining. It is in the no-draft list for the opposite reason to the
+others: not because the answer is settled but because it explicitly is not. A maybe that gets
+auto-drafted stops being a maybe. The candidate keeps surfacing with the mark you left on them
+until you resolve it either way.
 
 ## Capturing Raider.IO
 

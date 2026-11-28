@@ -105,10 +105,32 @@ describe("renderPortfolio", () => {
     expect(html).toContain("Bad&quot;Name");
   });
 
-  it("offers a tick and a cross per candidate", () => {
+  it("offers a tick, a maybe and a cross per candidate", () => {
     const html = page([facts({ name: "Pickme" })]);
     expect(html).toContain('data-v="accept"');
+    expect(html).toContain('data-v="tentative"');
     expect(html).toContain('data-v="pass"');
+  });
+
+  it("remembers a tentative mark from last time, pre-pressed and labelled", () => {
+    const ranked = rankCandidates([facts({ name: "Maybe" })], {
+      guild: SUBSTITUTE,
+      now: NOW,
+      stateOf: () => "tentative",
+    });
+    const html = renderPortfolio(ranked, { guild: SUBSTITUTE, generatedAt: NOW });
+
+    expect(html).toContain("you marked this tentative");
+    expect(html).toContain('data-v="tentative" data-on="1"');
+  });
+
+  it("keeps a tentative candidate in the results rather than hiding them", () => {
+    const ranked = rankCandidates([facts({ name: "Maybe" })], {
+      guild: SUBSTITUTE,
+      now: NOW,
+      stateOf: () => "tentative",
+    });
+    expect(renderPortfolio(ranked, { guild: SUBSTITUTE, generatedAt: NOW })).toContain("Maybe");
   });
 
   it("is dark, because class colours and parse bands are drawn for a dark background", () => {

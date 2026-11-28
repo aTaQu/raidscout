@@ -73,9 +73,13 @@ function card(candidate: RankedCandidate, icons: Record<string, string>): string
   const reasons = candidate.reasons.map((r) => `<li>${escapeHtml(r)}</li>`).join("");
 
   const already =
-    candidate.contactedAt === null
-      ? ""
-      : `<span class="warn">already contacted ${candidate.contactedAt.toISOString().slice(0, 10)}</span>`;
+    candidate.contactedAt !== null
+      ? `<span class="warn">already contacted ${candidate.contactedAt.toISOString().slice(0, 10)}</span>`
+      : candidate.state === "tentative"
+        ? `<span class="tag tent">you marked this tentative</span>`
+        : candidate.state === "shortlisted"
+          ? `<span class="tag short">shortlisted</span>`
+          : "";
 
   const nameStyle = colour === null ? "" : ` style="color:${colour}"`;
 
@@ -87,7 +91,8 @@ function card(candidate: RankedCandidate, icons: Record<string, string>): string
 <p class="contact">${contactLine(candidate)}</p>
 ${f.bio === null ? "" : `<blockquote>${escapeHtml(f.bio)}</blockquote>`}
 <div class="actions">
-<button class="mark ok" data-v="accept" aria-label="Accept ${escapeHtml(f.displayName)}">&#10003;</button>
+<button class="mark ok" data-v="accept"${candidate.state === "shortlisted" ? ' data-on="1"' : ""} aria-label="Accept ${escapeHtml(f.displayName)}">&#10003;</button>
+<button class="mark maybe" data-v="tentative"${candidate.state === "tentative" ? ' data-on="1"' : ""} aria-label="Mark ${escapeHtml(f.displayName)} tentative">?</button>
 <button class="mark no" data-v="pass" aria-label="Pass on ${escapeHtml(f.displayName)}">&#10007;</button>
 </div>
 </article>`;
@@ -168,7 +173,11 @@ blockquote{margin:.5rem 0 0;padding-left:.75rem;border-left:3px solid #3a3a42;co
 background:#0e0e11;border:1px solid #2a2a30;color:#6e6b65;transition:none}
 .mark:hover{border-color:#4a4a54}
 .mark.ok[data-on="1"]{background:#13331c;border-color:#2f7d46;color:#5ddc82}
+.mark.maybe[data-on="1"]{background:#352610;border-color:#99661f;color:#f0a742}
 .mark.no[data-on="1"]{background:#331518;border-color:#8c2f38;color:#f2707c}
+.tag{font-size:.8rem;padding:.1rem .5rem;border-radius:4px;border:1px solid}
+.tag.tent{background:#352610;border-color:#99661f;color:#f0a742}
+.tag.short{background:#13331c;border-color:#2f7d46;color:#5ddc82}
 .warn{font-size:.8rem;padding:.1rem .5rem;border-radius:4px;background:#3a2a12;color:#e0b063;border:1px solid #5a4420}
 textarea{width:100%;height:7rem;margin-top:.5rem;font-family:ui-monospace,monospace;font-size:.85rem;
 background:#0e0e11;color:#e8e6e3;border:1px solid #2a2a30;border-radius:6px;padding:.5rem}
@@ -184,14 +193,18 @@ ${caveats}
 <textarea id="out" readonly></textarea></section>
 <script>
 function tally(){
-  var a=[],p=[];
+  var a=[],m=[],p=[];
   document.querySelectorAll('.mark[data-on="1"]').forEach(function(b){
-    (b.dataset.v==='accept'?a:p).push(b.closest('.card').dataset.name);
+    var n=b.closest('.card').dataset.name;
+    if(b.dataset.v==='accept')a.push(n);
+    else if(b.dataset.v==='tentative')m.push(n);
+    else p.push(n);
   });
   var t='';
   if(a.length)t+='accept '+a.join(', ')+'. ';
+  if(m.length)t+='tentative '+m.join(', ')+'. ';
   if(p.length)t+='pass '+p.join(', ')+'.';
-  document.getElementById('out').value=t||'Nothing marked yet.';
+  document.getElementById('out').value=t.trim()||'Nothing marked yet.';
 }
 document.addEventListener('click',function(e){
   var b=e.target.closest('.mark');

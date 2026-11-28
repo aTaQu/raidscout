@@ -164,8 +164,20 @@ export function rankCandidates(
   });
 }
 
-/** States that mean a human has already decided, so no draft should ever be written. */
-const SETTLED: readonly CandidateState[] = ["passed", "joined", "contacted", "replied", "trial"];
+/**
+ * States that mean no draft should be written.
+ *
+ * `tentative` is in here for the opposite reason to the rest: not because the answer is settled
+ * but because it explicitly is not. A maybe that gets auto-drafted stops being a maybe.
+ */
+const SETTLED: readonly CandidateState[] = [
+  "passed",
+  "joined",
+  "contacted",
+  "replied",
+  "trial",
+  "tentative",
+];
 
 /** States where the answer is final: the candidate should not appear in a sweep again at all. */
 const CLOSED: readonly CandidateState[] = ["passed", "joined"];

@@ -1,7 +1,10 @@
 /**
  * Record accept/pass decisions against the ledger.
  *
- *   npm run decide -- --accept "Thistlebrook, Ahildan" --pass "Hypercube"
+ *   npm run decide -- --accept "Thistlebrook" --tentative "Ahildan" --pass "Hypercube"
+ *
+ * `tentative` is a maybe that survives to the next sweep: the candidate keeps appearing, carries a
+ * badge saying you marked them, and never has a draft written for them until you resolve it.
  *
  * Accepts character names as the portfolio shows them, or full `region/realm/name` keys. A name
  * that matches two candidates on different realms is refused rather than guessed at — picking one
@@ -53,11 +56,12 @@ function resolve(ledger: Ledger, input: string): Resolution {
 
 async function main(): Promise<void> {
   const accept = names(flag("accept"));
+  const tentative = names(flag("tentative"));
   const pass = names(flag("pass"));
   const ledgerPath = flag("ledger") ?? "data/ledger.sqlite";
 
-  if (accept.length === 0 && pass.length === 0) {
-    console.error('usage: decide --accept "Name, Name" --pass "Name"');
+  if (accept.length === 0 && tentative.length === 0 && pass.length === 0) {
+    console.error('usage: decide --accept "Name, Name" --tentative "Name" --pass "Name"');
     process.exitCode = 1;
     return;
   }
@@ -79,6 +83,7 @@ async function main(): Promise<void> {
     };
 
     apply(accept, "shortlisted");
+    apply(tentative, "tentative");
     apply(pass, "passed");
 
     if (problems.length > 0) {
