@@ -18,6 +18,7 @@ import { Ledger } from "../ledger/ledger.js";
 import { draftAll, renderQueue } from "../outreach/draft.js";
 import { renderThreadCheck, threadCheckList } from "../outreach/thread-check.js";
 import { renderPortfolio } from "../portfolio/render.js";
+import { collectClassIcons } from "../portfolio/wow.js";
 import { draftable, partitionDecided, rankCandidates } from "../rank/rank.js";
 import { candidatesFromFeed } from "../sources/discord/feed.js";
 import { candidatesFromSearch } from "../sources/raiderio/search.js";
@@ -165,9 +166,13 @@ async function main(): Promise<void> {
 
     const date = now.toISOString().slice(0, 10);
     const portfolioPath = join(outDir, `sweep-${date}.html`);
+    const icons = await collectClassIcons(
+      visible.map((r) => r.facts.className),
+      outDir,
+    );
     write(
       portfolioPath,
-      renderPortfolio(visible, { guild: SUBSTITUTE, generatedAt: now, caveats }),
+      renderPortfolio(visible, { guild: SUBSTITUTE, generatedAt: now, caveats, icons }),
     );
 
     const toDraft = draftable(visible);

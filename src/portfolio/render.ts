@@ -11,6 +11,7 @@
 import type { GuildConfig } from "../config/guild.js";
 import { raidWindowLabel } from "../config/guild.js";
 import type { Group, RankedCandidate } from "../rank/rank.js";
+import { classColour, parseBand } from "./wow.js";
 
 const GROUP_TITLE: Record<Group, string> = {
   ready: "Ready to contact",
@@ -42,13 +43,28 @@ function contactLine(candidate: RankedCandidate): string {
     .join(" &middot; ");
 }
 
-function card(candidate: RankedCandidate): string {
+function parseChip(label: string, value: number | null): string {
+  const band = parseBand(value);
+  const colour = band === null ? "#9a9a9a" : band.colour;
+  const shown = value === null ? "&mdash;" : String(value);
+  return `<span class="parse" style="color:${colour}"><em>${label}</em>${shown}</span>`;
+}
+
+function card(candidate: RankedCandidate, icons: Record<string, string>): string {
   const f = candidate.facts;
+  const colour = classColour(f.className);
+  const icon = f.className === null ? undefined : icons[f.className];
+  const badge =
+    icon === undefined
+      ? `<span class="swatch" style="background:${colour ?? "#555"}"></span>`
+      : `<img class="swatch" src="./icons/${icon}.jpg" alt="" width="24" height="24">`;
+
   const spec = [f.spec, f.className].filter((v) => v !== null).join(" ");
   const meta = [
     spec === "" ? null : spec,
     `${f.identity.realm} (${f.identity.region.toUpperCase()})`,
     f.itemLevel === null ? null : `${f.itemLevel} ilvl`,
+    f.raidProgress,
     f.venue,
   ]
     .filter((v) => v !== null)
@@ -61,8 +77,11 @@ function card(candidate: RankedCandidate): string {
       ? ""
       : `<span class="warn">already contacted ${candidate.contactedAt.toISOString().slice(0, 10)}</span>`;
 
+  const nameStyle = colour === null ? "" : ` style="color:${colour}"`;
+
   return `<article class="card" data-name="${escapeHtml(f.displayName)}">
-<header><h3>${escapeHtml(f.displayName)}</h3>${already}</header>
+<header>${badge}<h3${nameStyle}>${escapeHtml(f.displayName)}</h3>${already}
+<span class="parses">${parseChip("M", f.mythicParse)}${parseChip("H", f.heroicParse)}</span></header>
 <p class="meta">${meta}</p>
 <ul class="reasons">${reasons}</ul>
 <p class="contact">${contactLine(candidate)}</p>
@@ -79,13 +98,23 @@ export interface PortfolioOptions {
   readonly generatedAt: Date;
   /** Anything the sweep could not do, shown so the gaps are not invisible. */
   readonly caveats?: readonly string[];
+  /** Class name to icon filename, as `collectClassIcons` returns it. Absent renders a swatch. */
+  readonly icons?: Record<string, string>;
 }
+
+const BAND_LEGEND = [0, 25, 50, 75, 95, 99]
+  .map((v) => {
+    const band = parseBand(v);
+    return `<span style="color:${band?.colour}">${band?.label}</span>`;
+  })
+  .join("");
 
 export function renderPortfolio(
   ranked: readonly RankedCandidate[],
   options: PortfolioOptions,
 ): string {
   const { guild, generatedAt } = options;
+  const icons = options.icons ?? {};
   const date = generatedAt.toISOString().slice(0, 10);
 
   const groups = (["ready", "ask-availability", "no-need", "wrong-schedule"] as Group[])
@@ -94,7 +123,7 @@ export function renderPortfolio(
       if (members.length === 0) return "";
       return `<section><h2>${GROUP_TITLE[group]} <span class="count">${members.length}</span></h2>
 <p class="blurb">${GROUP_BLURB[group]}</p>
-${members.map(card).join("\n")}</section>`;
+${members.map((m) => card(m, icons)).join("\n")}</section>`;
     })
     .join("\n");
 
@@ -118,7 +147,13 @@ h3{font-size:1rem;margin:0;font-weight:500}
 .blurb{opacity:.7;font-size:.9rem;margin:0 0 1rem}
 .count{opacity:.5;font-weight:400}
 .card{border:1px solid color-mix(in srgb,currentColor 20%,transparent);border-radius:8px;padding:.75rem 1rem;margin:.5rem 0}
-.card header{display:flex;align-items:center;gap:.75rem}
+.card header{display:flex;align-items:center;gap:.6rem}
+.swatch{width:24px;height:24px;border-radius:4px;flex:none;display:inline-block}
+.parses{margin-left:auto;display:flex;gap:4px}
+.parse{font-family:ui-monospace,monospace;font-size:.8rem;background:#17171a;border-radius:4px;padding:3px 6px}
+.parse em{font-style:normal;opacity:.55;margin-right:3px}
+.legend{display:flex;flex-wrap:wrap;gap:5px;margin:.25rem 0 1.5rem}
+.legend span{font-family:ui-monospace,monospace;font-size:.72rem;background:#17171a;border-radius:4px;padding:3px 7px}
 .meta{opacity:.7;font-size:.85rem;margin:.25rem 0}
 .reasons{margin:.5rem 0;padding-left:1.1rem;font-size:.9rem}
 .contact{font-size:.9rem;margin:.5rem 0 0}
@@ -130,6 +165,7 @@ textarea{width:100%;height:7rem;margin-top:.5rem;font-family:ui-monospace,monosp
 </style></head><body>
 <h1>${escapeHtml(guild.name)} — recruiting sweep</h1>
 <p class="sub">${date} &middot; ${escapeHtml(raidWindowLabel(guild.raid))} &middot; ${escapeHtml(guild.progression)} &middot; ${ranked.length} candidates</p>
+<div class="legend">${BAND_LEGEND}<span style="color:#9a9a9a">no logs</span></div>
 ${groups}
 ${caveats}
 <section><h2>Your decisions</h2>
