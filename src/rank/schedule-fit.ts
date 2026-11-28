@@ -36,21 +36,44 @@ export function scheduleFit(evidence: ScheduleEvidence, raid: RaidWindow): Sched
       return { verdict: "unknown", reason: "availability not stated — ask before anything else" };
 
     case "declared": {
-      const coversDays = raid.days.every((day) => evidence.days.includes(day));
-      if (!coversDays) {
-        const missing = raid.days.filter((day) => !evidence.days.includes(day));
-        return { verdict: "mismatch", reason: `not available ${missing.join(" or ")}` };
+      const days = evidence.days;
+      if (days !== null) {
+        const missing = raid.days.filter((day) => !days.includes(day));
+        if (missing.length > 0) {
+          return { verdict: "mismatch", reason: `not available ${missing.join(" or ")}` };
+        }
       }
 
       if (evidence.startMinute === null || evidence.endMinute === null) {
         return { verdict: "unknown", reason: "raid days work, but no times given — ask" };
       }
 
-      const coversWindow =
-        evidence.startMinute <= raid.startMinute && evidence.endMinute >= raid.endMinute;
-      return coversWindow
-        ? { verdict: "matches", reason: "stated availability covers the full raid window" }
-        : { verdict: "mismatch", reason: "stated hours do not cover the raid window" };
+      // An evening window like 20:30-02:00 wraps past midnight, so it covers [start, 24:00) plus
+      // [00:00, end]. Comparing the raw numbers would read 20:30 > 02:00 as a backwards range and
+      // wave the candidate through.
+      const { startMinute: start, endMinute: end } = evidence;
+      const covers =
+        end > start
+          ? start <= raid.startMinute && end >= raid.endMinute
+          : raid.startMinute >= start || raid.endMinute <= end;
+
+      if (!covers) {
+        return {
+          verdict: "mismatch",
+          reason:
+            days === null
+              ? "stated hours do not cover the raid window"
+              : "available on the right days, but not at the right hours",
+        };
+      }
+
+      return {
+        verdict: "matches",
+        reason:
+          days === null
+            ? "stated hours cover the raid window, though they did not say which days"
+            : "stated availability covers the full raid window",
+      };
     }
   }
 }

@@ -22,7 +22,8 @@ export type ScheduleEvidence =
   | { readonly kind: "venue-filtered"; readonly venue: Venue }
   | {
       readonly kind: "declared";
-      readonly days: readonly Weekday[];
+      /** `null` when the text gave times but never said which days. */
+      readonly days: readonly Weekday[] | null;
       readonly startMinute: number | null;
       readonly endMinute: number | null;
     }

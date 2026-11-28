@@ -53,6 +53,7 @@ describe("candidatesFromFeed", () => {
       "Thistlebrook",
       "Ombrelune",
       "Brackenfel",
+      "Duskhollow",
       "Larkspur",
     ]);
   });
@@ -109,10 +110,21 @@ describe("candidatesFromFeed", () => {
     expect(warlock?.contacts).toEqual([]);
   });
 
-  it("never claims to know availability, because the feed does not filter on it", () => {
-    for (const candidate of candidatesFromFeed(TEXT, OPTS)) {
-      expect(candidate.schedule).toEqual({ kind: "unknown" });
-    }
+  it("leaves availability unknown when the bio does not state times", () => {
+    const thistlebrook = candidatesFromFeed(TEXT, OPTS)[0];
+    expect(thistlebrook?.schedule).toEqual({ kind: "unknown" });
+  });
+
+  it("reads raid times out of the bio when the player wrote them", () => {
+    // The feed never filters on schedule, but players often say so themselves. Catching it turns
+    // "ask them" into a decision, which for an evening raider saves the message entirely.
+    const dusk = candidatesFromFeed(TEXT, OPTS).find((c) => c.displayName === "Duskhollow");
+    expect(dusk?.schedule).toEqual({
+      kind: "declared",
+      days: null,
+      startMinute: 1230,
+      endMinute: 120,
+    });
   });
 
   it("keys an accented realm the way Blizzard slugs it", () => {

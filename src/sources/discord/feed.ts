@@ -16,6 +16,7 @@
 import type { Role } from "../../config/guild.js";
 import type { Alias, Region } from "../../identity/identity.js";
 import { discordHandleFromCaption, isRegion } from "../../identity/identity.js";
+import { availabilityFromText } from "../availability.js";
 import type { CandidateFacts, ContactPoint } from "../types.js";
 
 const HEALER_SPECS = ["restoration", "holy", "discipline", "mistweaver", "preservation"];
@@ -136,7 +137,9 @@ export function candidatesFromFeed(text: string, options: FeedParseOptions): Can
       raidProgress,
       mythicKills,
       parsePercentile: null,
-      schedule: { kind: "unknown" },
+      // The feed itself never filters on schedule, but players often write their raid times into
+      // the bio. Reading them turns an "ask them" into a decision for free.
+      schedule: availabilityFromText(bio),
       contacts,
       aliases,
       bio,
