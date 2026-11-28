@@ -27,9 +27,10 @@ Three items remain, and every one of them is blocked on something outside the co
       filter on raid times.
 - [x] **Raider.IO capture.** `src/sources/raiderio/search.ts`. Lifts the Discord handle out of the
       caption and marks results availability-matched, because the search filtered on our schedule.
-- [ ] **GoW inbound applications.** *Blocked:* the guild API keys have not been generated at
-      `/manage/api`, and no response has ever been recorded — writing a zod schema for a payload
-      nobody has seen would be inventing it. Generate the keys, capture one response, then build.
+- [ ] **GoW inbound applications.** *Blocked, and not on us.* Keys generated 2026-11-28 and the
+      endpoint tested: it answers, and `data.recruits` is **empty** — nobody has ever applied to
+      Substitute through Guilds of WoW. There is no recruit object to derive a schema from, and
+      the envelope alone is not worth a module. Re-test when the first application lands.
       `Scope: in src/sources/guildsofwow/**`
 
 ## Phase 3 — judgment
@@ -59,7 +60,7 @@ Three items remain, and every one of them is blocked on something outside the co
 | Item | Needs |
 |---|---|
 | WCL webhook ingest | A webhook URL set on the Warcraft Logs recruitment listing |
-| GoW inbound applications | API keys generated at `guildsofwow.com/manage/api`, plus one recorded response to build a schema from |
+| GoW inbound applications | Somebody to actually apply. Keys are generated and the endpoint returns zero recruits |
 | GoW recruit pool | Region, schedule and progression filters configured in the GoW UI — then it is worth reading at all |
 
 ## Not in this plan

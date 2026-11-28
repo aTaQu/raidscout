@@ -44,7 +44,17 @@ started (Phase 1 of [plan 0001](../plans/0001-first-sweep.md)).
 - REST: `https://api.guildsofwow.com/` — `guild/details`, `roster/list` (`&team=<id>`),
   `event/list`, `keystone/list`. Auth via `?apiKey=` or `Authorization: Bearer <key>`.
 - Management REST (separate key): `management/members`, `management/recruitment-applications`.
-- Keys: generate at `https://guildsofwow.com/manage/api`. **Not yet generated.**
+- Keys: generated 2026-11-28 at `https://guildsofwow.com/manage/api` — a **public** key and a
+  separate **management** key, both shown unmasked on that page on every visit (not one-time).
+  They belong in `.env` as `GOW_GUILD_API_KEY` and `GOW_MANAGEMENT_API_KEY`.
+- Every response uses the same envelope:
+  `{ errorCode: number, success: boolean, resultMessage: string, data: {...} }`.
+- `management/recruitment-applications` returns `data.recruits` plus a `data.classes` lookup of
+  `{ value, detail, icon }`. **As of 2026-11-28 `recruits` is empty** — nobody has ever applied to
+  Substitute through Guilds of WoW. That is why the inbound parser is still unbuilt: there is no
+  recruit object to derive a schema from, and inventing one would break the rule that schemas come
+  from recorded payloads. Re-test when the first application arrives.
+- Undocumented but present on the management page: `management/attendances`.
 - Rate limits by guild tier: T1 6/min, T2 30/min, T3 60/min, T4 120/min, T5 600/min.
   Substitute is on the **free** tier.
 - MCP server: `https://mcp.guildsofwow.com`, streamable HTTP, Battle.net OAuth, **read-only**.
