@@ -15,7 +15,7 @@
 
 import type { Role } from "../../config/guild.js";
 import type { Alias, Region } from "../../identity/identity.js";
-import { discordHandleFromCaption, isRegion } from "../../identity/identity.js";
+import { battletagFromText, discordHandleFromCaption, isRegion } from "../../identity/identity.js";
 import { availabilityFromText } from "../availability.js";
 import type { CandidateFacts, ContactPoint } from "../types.js";
 
@@ -116,6 +116,12 @@ export function candidatesFromFeed(text: string, options: FeedParseOptions): Can
       if (handle !== null) {
         aliases.push(handle);
         contacts.push({ kind: "discord", value: handle.value });
+      }
+      // Plenty of players give a Battle.net tag and never mention Discord at all.
+      const tag = battletagFromText(bio);
+      if (tag !== null) {
+        aliases.push(tag);
+        contacts.push({ kind: "battlenet", value: tag.value });
       }
     }
 

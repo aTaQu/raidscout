@@ -96,6 +96,23 @@ export function normaliseAlias(kind: AliasKind, raw: string): Alias | null {
 /** Labels seen in the wild ahead of a handle, e.g. "disc: _remien", "Discord - foo". */
 const CONTACT_LABEL = /\b(?:disc|discord|dc)\b\s*[:\-=]?\s*/i;
 
+/** The reverse order, which is just as common: "Gwaketan on Discord". */
+const TRAILING_HANDLE = /\b([\p{L}\p{N}._-]{2,32})\s+(?:on|@)\s*(?:disc(?:ord)?|dc)\b/iu;
+
+/** `Someone#2543`. Battle.net tags are a contact in their own right, not a failed Discord handle. */
+const BATTLETAG = /\b([\p{L}\p{N}_-]{2,20}#\d{4,5})\b/u;
+
+/**
+ * A Battle.net tag written anywhere in free text.
+ *
+ * Players often open a bio with their tag and never mention Discord at all; reading only
+ * Discord-labelled handles threw those away and reported the candidate as unreachable.
+ */
+export function battletagFromText(text: string): Alias | null {
+  const match = BATTLETAG.exec(text);
+  return match === null ? null : normaliseAlias("battletag", match[1] as string);
+}
+
 /**
  * Pull a Discord handle out of a free-text recruitment caption.
  *
@@ -104,9 +121,16 @@ const CONTACT_LABEL = /\b(?:disc|discord|dc)\b\s*[:\-=]?\s*/i;
  */
 export function discordHandleFromCaption(caption: string): Alias | null {
   const labelled = CONTACT_LABEL.exec(caption);
-  if (labelled === null) return null;
-  const rest = caption.slice(labelled.index + labelled[0].length);
-  const token = /^@?([a-z0-9._]{2,32})/i.exec(rest.trimStart());
-  if (token === null) return null;
-  return normaliseAlias("discord", token[1] as string);
+  if (labelled !== null) {
+    const rest = caption.slice(labelled.index + labelled[0].length);
+    const token = /^@?([a-z0-9._]{2,32})/i.exec(rest.trimStart());
+    // A label with nothing usable after it, e.g. "Discord" alone in a sentence, falls through to
+    // the trailing form below rather than giving up.
+    if (token !== null) return normaliseAlias("discord", token[1] as string);
+  }
+
+  const trailing = TRAILING_HANDLE.exec(caption);
+  if (trailing !== null) return normaliseAlias("discord", trailing[1] as string);
+
+  return null;
 }

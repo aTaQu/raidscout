@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
+  battletagFromText,
   candidateKey,
   discordHandleFromCaption,
   normaliseAlias,
@@ -112,5 +113,36 @@ describe("discordHandleFromCaption", () => {
 
   it("returns null when the label is there but no handle follows", () => {
     expect(discordHandleFromCaption("disc:  ")).toBeNull();
+  });
+
+  it("reads the reverse order, which is just as common", () => {
+    // Real bio: "7/8 MM actuellement <logs link> Gwaketan on Discord"
+    expect(discordHandleFromCaption("7/8 MM actuellement Gwaketan on Discord")?.value).toBe(
+      "gwaketan",
+    );
+    expect(discordHandleFromCaption("reach me @ discord: ferix")?.value).toBe("ferix");
+  });
+});
+
+describe("battletagFromText", () => {
+  it("finds a tag written with no label at all", () => {
+    // Real bio opened with the bare tag and never mentioned Discord.
+    expect(battletagFromText("tchitchi#2543 Strong experience of modern WoW")).toEqual({
+      kind: "battletag",
+      value: "tchitchi#2543",
+    });
+  });
+
+  it("finds a tag buried mid-sentence", () => {
+    expect(battletagFromText("add me, Someone#21317, happy to chat")?.value).toBe("someone#21317");
+  });
+
+  it("accepts non-ASCII names", () => {
+    expect(battletagFromText("Saürfang#1234")?.value).toBe("saürfang#1234");
+  });
+
+  it("is not fooled by a keystone level or a raid count", () => {
+    expect(battletagFromText("pushing +20 keys, 7/8 M")).toBeNull();
+    expect(battletagFromText("no tag here")).toBeNull();
   });
 });

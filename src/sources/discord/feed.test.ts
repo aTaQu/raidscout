@@ -96,7 +96,12 @@ describe("candidatesFromFeed", () => {
     // Reading only the first line lost the handle and made the candidate look unreachable.
     const larkspur = candidatesFromFeed(TEXT, OPTS).find((c) => c.displayName === "Larkspur");
     expect(larkspur?.bio).toBe("Acc: Larkspur#2258 Discord: larkspur");
-    expect(larkspur?.contacts).toEqual([{ kind: "discord", value: "larkspur" }]);
+    // Both routes, Discord first: a card that gives an account name and a handle gives us two
+    // ways to reach them, and the faster one should lead.
+    expect(larkspur?.contacts).toEqual([
+      { kind: "discord", value: "larkspur" },
+      { kind: "battlenet", value: "larkspur#2258" },
+    ]);
   });
 
   it("stops the bio at External Sites rather than swallowing the links", () => {
