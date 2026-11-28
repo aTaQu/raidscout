@@ -227,3 +227,46 @@ describe("suspectedAltLinks", () => {
     expect(ledger.suspectedAltLinks()).toEqual([]);
   });
 });
+
+describe("lastContact", () => {
+  it("records which channel the message went out on", () => {
+    const { key } = ledger.recordSighting({ identity: ROAMS, venue: "discord", at: DAY_ONE });
+    ledger.recordContact(key, { channel: "battlenet", at: DAY_TWO, note: "daytime pitch" });
+
+    expect(ledger.lastContact(key)).toEqual({
+      at: DAY_TWO,
+      channel: "battlenet",
+      note: "daytime pitch",
+    });
+  });
+
+  it("returns the most recent channel when there were several", () => {
+    const { key } = ledger.recordSighting({ identity: ROAMS, venue: "discord", at: DAY_ONE });
+    ledger.recordContact(key, { channel: "raiderio", at: DAY_ONE });
+    ledger.recordContact(key, { channel: "discord", at: DAY_TWO });
+
+    expect(ledger.lastContact(key)?.channel).toBe("discord");
+  });
+
+  it("is null for someone never contacted", () => {
+    const { key } = ledger.recordSighting({ identity: ROAMS, venue: "discord", at: DAY_ONE });
+    expect(ledger.lastContact(key)).toBeNull();
+  });
+});
+
+describe("declined", () => {
+  it("is a separate answer from passed", () => {
+    const { key } = ledger.recordSighting({ identity: ROAMS, venue: "discord", at: DAY_ONE });
+    ledger.setState(key, "declined");
+    expect(ledger.get(key)?.state).toBe("declined");
+  });
+
+  it("closes the candidate like passed does", () => {
+    const { key } = ledger.recordSighting({ identity: ROAMS, venue: "discord", at: DAY_ONE });
+    ledger.markThreadsChecked(key, DAY_ONE);
+    ledger.setState(key, "declined");
+
+    expect(ledger.readyForOutreach()).toEqual([]);
+    expect(ledger.awaitingThreadCheck()).toEqual([]);
+  });
+});

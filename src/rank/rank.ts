@@ -36,6 +36,8 @@ export interface RankedCandidate {
   readonly contactedAt: Date | null;
   /** What the ledger says about them, if anything. `passed` here means a human said no. */
   readonly state: CandidateState | null;
+  /** The channel the last message went out on, where the ledger recorded one. */
+  readonly contactVia: string | null;
   readonly reasons: readonly string[];
   readonly quality: number;
 }
@@ -46,6 +48,8 @@ export interface RankOptions {
   readonly lastContactedAt?: (facts: CandidateFacts) => Date | null;
   /** Lookup into the ledger. Returns null for someone the ledger has never seen. */
   readonly stateOf?: (facts: CandidateFacts) => CandidateState | null;
+  /** How we last reached them. A date alone does not say whether they can have seen it. */
+  readonly contactVia?: (facts: CandidateFacts) => string | null;
   readonly now?: Date;
 }
 
@@ -76,6 +80,7 @@ function buildReasons(
   need: RosterNeed | null,
   guild: GuildConfig,
   contactedAt: Date | null,
+  via: string | null,
   now: Date,
 ): string[] {
   const reasons: string[] = [];
@@ -110,7 +115,10 @@ function buildReasons(
     reasons.push("no contact details on the advert");
   }
   if (contactedAt !== null) {
-    reasons.push(`already contacted ${contactedAt.toISOString().slice(0, 10)}`);
+    const when = contactedAt.toISOString().slice(0, 10);
+    reasons.push(
+      via === null ? `already contacted ${when}` : `already contacted via ${via}, ${when}`,
+    );
   }
 
   return reasons;
@@ -123,12 +131,14 @@ export function rankCandidates(
   const now = options.now ?? new Date();
   const lookup = options.lastContactedAt ?? (() => null);
   const stateLookup = options.stateOf ?? (() => null);
+  const viaLookup = options.contactVia ?? (() => null);
 
   const ranked = candidates.map<RankedCandidate>((facts) => {
     const fit = scheduleFit(facts.schedule, options.guild.raid);
     const need = matchNeed(options.guild, facts.className, facts.role);
     const contactedAt = lookup(facts);
     const state = stateLookup(facts);
+    const contactVia = viaLookup(facts);
 
     const group: Group =
       fit.verdict === "mismatch"
@@ -146,8 +156,9 @@ export function rankCandidates(
       group,
       contactedAt,
       state,
+      contactVia,
       quality: qualityScore(facts),
-      reasons: buildReasons(facts, fit, need, options.guild, contactedAt, now),
+      reasons: buildReasons(facts, fit, need, options.guild, contactedAt, contactVia, now),
     };
   });
 
@@ -173,6 +184,7 @@ export function rankCandidates(
 const SETTLED: readonly CandidateState[] = [
   "passed",
   "joined",
+  "declined",
   "contacted",
   "replied",
   "trial",
@@ -180,7 +192,7 @@ const SETTLED: readonly CandidateState[] = [
 ];
 
 /** States where the answer is final: the candidate should not appear in a sweep again at all. */
-const CLOSED: readonly CandidateState[] = ["passed", "joined"];
+const CLOSED: readonly CandidateState[] = ["passed", "joined", "declined"];
 
 /**
  * Split off candidates whose story is over.

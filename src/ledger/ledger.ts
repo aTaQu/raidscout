@@ -14,7 +14,14 @@ export const CANDIDATE_STATES = [
   "replied",
   "trial",
   "joined",
+  /** We said no. */
   "passed",
+  /**
+   * They said no. Distinct from `passed` on purpose: a candidate who turned us down over timing
+   * or a competing offer may be worth asking again next tier, whereas one we rejected is a
+   * judgement that still stands. Collapsing the two loses the reason.
+   */
+  "declined",
 ] as const;
 export type CandidateState = (typeof CANDIDATE_STATES)[number];
 
@@ -229,10 +236,30 @@ export class Ledger {
 
   /** The question the whole ledger exists to answer. `null` means never contacted. */
   lastContactedAt(key: CandidateKey): Date | null {
+    return this.lastContact(key)?.at ?? null;
+  }
+
+  /**
+   * The most recent contact in full: when, through what, and any note.
+   *
+   * The channel matters as much as the date. "Written to three weeks ago" reads very differently
+   * depending on whether that was a Discord DM they have certainly seen or an in-game mail that
+   * may still be sitting unread.
+   */
+  lastContact(
+    key: CandidateKey,
+  ): { at: Date; channel: ContactChannel; note: string | null } | null {
     const row = this.#db
-      .prepare("SELECT sent_at FROM contact WHERE candidate_key = ? ORDER BY sent_at DESC LIMIT 1")
+      .prepare(
+        "SELECT sent_at, channel, note FROM contact WHERE candidate_key = ? ORDER BY sent_at DESC LIMIT 1",
+      )
       .get(key) as Row | undefined;
-    return row === undefined ? null : new Date(text(row, "sent_at"));
+    if (row === undefined) return null;
+    return {
+      at: new Date(text(row, "sent_at")),
+      channel: text(row, "channel") as ContactChannel,
+      note: typeof row.note === "string" ? row.note : null,
+    };
   }
 
   /**
@@ -262,7 +289,7 @@ export class Ledger {
       .prepare(
         `SELECT c.* FROM candidate c
           WHERE NOT EXISTS (SELECT 1 FROM contact k WHERE k.candidate_key = c.key)
-            AND c.state NOT IN ('passed', 'joined')
+            AND c.state NOT IN ('passed', 'joined', 'declined')
             ${extraWhere}
           ORDER BY c.last_seen_at DESC`,
       )

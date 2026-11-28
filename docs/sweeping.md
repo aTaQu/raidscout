@@ -35,6 +35,42 @@ others: not because the answer is settled but because it explicitly is not. A ma
 auto-drafted stops being a maybe. The candidate keeps surfacing with the mark you left on them
 until you resolve it either way.
 
+## Following a conversation through
+
+Once you have actually written to someone, record it — the channel as well as the fact:
+
+```bash
+npm run decide -- --contacted "Maidson" --via discord --note "asked about midday"
+```
+
+`--via` is required, and it shows on the card afterwards as *contacted via discord · 2026-11-28*.
+A date alone does not tell you whether they can have seen it: a Discord DM has certainly arrived,
+an in-game mail may be sitting unread. Channels: `discord`, `battlenet`, `guildsofwow`,
+`raiderio`, `in-game`.
+
+Then as the conversation moves:
+
+```bash
+npm run decide -- --replied "Maidson"
+npm run decide -- --trial "Maidson"
+npm run decide -- --joined "Maidson"
+npm run decide -- --declined "Kriskoxd"
+```
+
+| State | Meaning | Still in sweeps? |
+|---|---|---|
+| `contacted` | We wrote, no answer yet | Yes, badged with channel and date |
+| `replied` | They answered | Yes |
+| `trial` | Raiding with us on trial | Yes |
+| `joined` | In the guild | **No** |
+| `declined` | **They** said no | **No** |
+| `passed` | **We** said no | **No** |
+
+`declined` and `passed` are kept apart on purpose. Both close the candidate, but someone who
+turned you down over timing or a competing offer may be worth asking again next tier, whereas one
+you rejected is a judgement that still stands. Collapsing them into a single "no" loses the reason,
+and the reason is the only part you will want back in six months.
+
 ## Capturing Raider.IO
 
 Open your recruitment profile, press **Search Players**, then run this in the browser console on

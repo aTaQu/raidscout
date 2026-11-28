@@ -177,6 +177,7 @@ async function main(): Promise<void> {
       now,
       lastContactedAt: (facts) => ledger.lastContactedAt(candidateKey(facts.identity)),
       stateOf: (facts) => ledger.get(candidateKey(facts.identity))?.state ?? null,
+      contactVia: (facts) => ledger.lastContact(candidateKey(facts.identity))?.channel ?? null,
     });
 
     const { visible, hidden } = partitionDecided(ranked);

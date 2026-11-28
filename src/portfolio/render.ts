@@ -74,7 +74,7 @@ function card(candidate: RankedCandidate, icons: Record<string, string>): string
 
   const already =
     candidate.contactedAt !== null
-      ? `<span class="warn">already contacted ${candidate.contactedAt.toISOString().slice(0, 10)}</span>`
+      ? `<span class="warn">contacted${candidate.contactVia === null ? "" : ` via ${escapeHtml(candidate.contactVia)}`} &middot; ${candidate.contactedAt.toISOString().slice(0, 10)}</span>`
       : candidate.state === "tentative"
         ? `<span class="tag tent">you marked this tentative</span>`
         : candidate.state === "shortlisted"
