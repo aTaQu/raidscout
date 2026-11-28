@@ -1,0 +1,103 @@
+import { describe, expect, it } from "vitest";
+import type { CandidateFacts } from "../sources/types.js";
+import { applyProfile, enrichAll, parseProfile, profileUrl } from "./raiderio.js";
+
+const BASE: CandidateFacts = {
+  identity: { region: "eu", realm: "Tarren Mill", name: "Thistlebrook" },
+  displayName: "Thistlebrook",
+  venue: "discord",
+  sourceRef: "feed:x",
+  seenAt: new Date("2026-11-28T09:00:00.000Z"),
+  className: null,
+  spec: null,
+  role: null,
+  itemLevel: null,
+  mythicPlusScore: null,
+  raidProgress: "6/8 M",
+  mythicKills: 6,
+  parsePercentile: null,
+  schedule: { kind: "unknown" },
+  contacts: [],
+  aliases: [],
+  bio: null,
+  listedAt: null,
+};
+
+const PROFILE = {
+  name: "Thistlebrook",
+  realm: "Tarren Mill",
+  class: "Priest",
+  active_spec_name: "Holy",
+  active_spec_role: "HEALING",
+  guild: null,
+  gear: { item_level_equipped: 334.6 },
+  mythic_plus_scores_by_season: [{ scores: { all: 3511.1 } }],
+};
+
+describe("profileUrl", () => {
+  it("uses the public v1 endpoint, not the site", () => {
+    expect(profileUrl(BASE.identity)).toContain("https://raider.io/api/v1/characters/profile");
+  });
+
+  it("slugs the realm and encodes the name", () => {
+    const url = profileUrl({ region: "eu", realm: "Tarren Mill", name: "Saürfang" });
+    expect(url).toContain("realm=tarren-mill");
+    expect(url).toContain("name=Sa%C3%BCrfang");
+  });
+});
+
+describe("applyProfile", () => {
+  it("fills in what the venue did not say", () => {
+    const merged = applyProfile(BASE, parseProfile(PROFILE));
+    expect(merged).toMatchObject({
+      className: "Priest",
+      spec: "Holy",
+      role: "healer",
+      itemLevel: 335,
+      mythicPlusScore: 3511.1,
+    });
+  });
+
+  it("keeps venue-only facts the API does not carry", () => {
+    const merged = applyProfile(BASE, parseProfile(PROFILE));
+    expect(merged.raidProgress).toBe("6/8 M");
+    expect(merged.schedule).toEqual({ kind: "unknown" });
+  });
+
+  it("does not wipe a known value when the API omits it", () => {
+    const sparse = parseProfile({ name: "x", realm: "y", class: null });
+    const merged = applyProfile({ ...BASE, className: "Mage", itemLevel: 320 }, sparse);
+    expect(merged.className).toBe("Mage");
+    expect(merged.itemLevel).toBe(320);
+  });
+});
+
+describe("enrichAll", () => {
+  it("merges every candidate it can fetch", async () => {
+    const fetchImpl = (async () =>
+      new Response(JSON.stringify(PROFILE), { status: 200 })) as unknown as typeof fetch;
+
+    const result = await enrichAll([BASE], { fetchImpl, delayMs: 0 });
+    expect(result.enriched[0]?.className).toBe("Priest");
+    expect(result.failed).toEqual([]);
+  });
+
+  it("keeps a candidate the API rejects, and names the failure", async () => {
+    const fetchImpl = (async () => new Response("", { status: 403 })) as unknown as typeof fetch;
+
+    const result = await enrichAll([BASE], { fetchImpl, delayMs: 0 });
+    expect(result.enriched).toHaveLength(1);
+    expect(result.enriched[0]?.className).toBeNull();
+    expect(result.failed).toEqual([{ name: "Thistlebrook", reason: "HTTP 403" }]);
+  });
+
+  it("survives a network error without losing the candidate", async () => {
+    const fetchImpl = (async () => {
+      throw new Error("socket hang up");
+    }) as unknown as typeof fetch;
+
+    const result = await enrichAll([BASE], { fetchImpl, delayMs: 0 });
+    expect(result.enriched).toHaveLength(1);
+    expect(result.failed[0]?.reason).toBe("socket hang up");
+  });
+});

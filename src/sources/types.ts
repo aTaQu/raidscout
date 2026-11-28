@@ -1,0 +1,75 @@
+/**
+ * What a source hands downstream: one candidate as a venue described them.
+ *
+ * Sources never judge. They normalise, and they are honest about what the venue did not say —
+ * every optional field here is genuinely absent on some venue, and `null` has to survive all the
+ * way to the portfolio rather than being quietly defaulted.
+ */
+
+import type { Role, Weekday } from "../config/guild.js";
+import type { Alias, CharacterIdentity } from "../identity/identity.js";
+import type { Venue } from "../ledger/ledger.js";
+
+/**
+ * How much the venue tells us about whether this person can make our raid window.
+ *
+ * `venue-filtered` is the strong case and it is not a guess: Raider.IO and Warcraft Logs both run
+ * the guild's own saved schedule as a server-side filter, so anything they return has already
+ * declared matching availability. The Discord feeds forward every post regardless, which is what
+ * `unknown` means — right class, unasked question.
+ */
+export type ScheduleEvidence =
+  | { readonly kind: "venue-filtered"; readonly venue: Venue }
+  | {
+      readonly kind: "declared";
+      readonly days: readonly Weekday[];
+      readonly startMinute: number | null;
+      readonly endMinute: number | null;
+    }
+  | { readonly kind: "unknown" };
+
+export interface ContactPoint {
+  readonly kind: "discord" | "battlenet" | "email" | "in-game" | "other";
+  readonly value: string;
+}
+
+export interface CandidateFacts {
+  readonly identity: CharacterIdentity;
+  readonly displayName: string;
+  readonly venue: Venue;
+  readonly sourceRef: string;
+  readonly seenAt: Date;
+
+  readonly className: string | null;
+  readonly spec: string | null;
+  readonly role: Role | null;
+  readonly itemLevel: number | null;
+  readonly mythicPlusScore: number | null;
+  /** Free text as the venue phrased it, e.g. "4/8 M" or "8/8 Heroic". */
+  readonly raidProgress: string | null;
+  /** Mythic bosses killed in the current tier, where the venue gave a number. */
+  readonly mythicKills: number | null;
+  /** Best historical parse percentile, where the venue gave one. */
+  readonly parsePercentile: number | null;
+
+  readonly schedule: ScheduleEvidence;
+  readonly contacts: readonly ContactPoint[];
+  readonly aliases: readonly Alias[];
+  readonly bio: string | null;
+  /** When the candidate last refreshed their advert, if the venue says. */
+  readonly listedAt: Date | null;
+}
+
+export function roleFromString(value: string | null | undefined): Role | null {
+  switch ((value ?? "").toLowerCase()) {
+    case "healer":
+    case "healing":
+      return "healer";
+    case "tank":
+      return "tank";
+    case "dps":
+      return "dps";
+    default:
+      return null;
+  }
+}

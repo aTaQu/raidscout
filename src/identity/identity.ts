@@ -34,11 +34,22 @@ export function isRegion(value: string): value is Region {
 }
 
 /**
- * Blizzard-style realm slug: lowercase, apostrophes dropped, whitespace to hyphens.
- * "Tarren Mill" -> "tarren-mill", "Al'Akir" -> "alakir".
+ * Blizzard-style realm slug: lowercase, accents stripped, apostrophes dropped, whitespace to
+ * hyphens. "Tarren Mill" -> "tarren-mill", "Al'Akir" -> "alakir".
+ *
+ * Accents are stripped on realms only, never on character names: Blizzard slugs realms that way,
+ * while a character stays spelled as its owner spells it. Without this, a candidate seen on
+ * Discord as "Confrerie du Thorium" (accented) and the same candidate seen on Raider.IO, which
+ * already sends the slug, would key differently and never dedupe.
  */
 export function realmSlug(realm: string): string {
-  return realm.trim().toLowerCase().replace(/['’]/g, "").replace(/\s+/g, "-");
+  return realm
+    .trim()
+    .toLowerCase()
+    .normalize("NFD")
+    .replace(/\p{Diacritic}/gu, "")
+    .replace(/['’]/g, "")
+    .replace(/\s+/g, "-");
 }
 
 export function candidateKey(identity: CharacterIdentity): CandidateKey {

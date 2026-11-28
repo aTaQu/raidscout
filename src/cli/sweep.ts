@@ -1,0 +1,147 @@
+/**
+ * Run a sweep over captured venue data and produce the portfolio.
+ *
+ *   npm run sweep -- --raiderio data/raiderio-search.json --discord data/feed.txt
+ *
+ * Capture is manual and operator-initiated (ADR-0001); this reads files and the public Raider.IO
+ * API, nothing else. Output lands in `data/`, which is gitignored because it holds other people's
+ * contact details.
+ */
+
+import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { dirname, join } from "node:path";
+import { SUBSTITUTE } from "../config/guild.js";
+import { enrichAll } from "../enrich/raiderio.js";
+import { candidateKey } from "../identity/identity.js";
+import { Ledger } from "../ledger/ledger.js";
+import { draftAll, renderQueue } from "../outreach/draft.js";
+import { renderThreadCheck, threadCheckList } from "../outreach/thread-check.js";
+import { renderPortfolio } from "../portfolio/render.js";
+import { draftable, rankCandidates } from "../rank/rank.js";
+import { candidatesFromFeed } from "../sources/discord/feed.js";
+import { candidatesFromSearch } from "../sources/raiderio/search.js";
+import type { CandidateFacts } from "../sources/types.js";
+
+const CURRENT_TIER = "The Venomous Abyss";
+
+function flag(name: string): string | null {
+  const i = process.argv.indexOf(`--${name}`);
+  return i === -1 ? null : (process.argv[i + 1] ?? null);
+}
+
+function write(path: string, body: string): void {
+  mkdirSync(dirname(path), { recursive: true });
+  writeFileSync(path, body, "utf8");
+}
+
+async function main(): Promise<void> {
+  const raiderioFile = flag("raiderio");
+  const discordFile = flag("discord");
+  const outDir = flag("out") ?? "data";
+  const ledgerPath = flag("ledger") ?? "data/ledger.sqlite";
+  const skipEnrich = process.argv.includes("--no-enrich");
+  const now = new Date();
+
+  if (raiderioFile === null && discordFile === null) {
+    console.error("usage: sweep --raiderio <search.json> --discord <feed.txt> [--no-enrich]");
+    console.error("at least one source is required; see docs/sweeping.md for capture steps");
+    process.exitCode = 1;
+    return;
+  }
+
+  const caveats: string[] = [];
+  let found: CandidateFacts[] = [];
+
+  if (raiderioFile !== null) {
+    const payload: unknown = JSON.parse(readFileSync(raiderioFile, "utf8"));
+    const fromSearch = candidatesFromSearch(payload, now);
+    console.log(`raider.io: ${fromSearch.length} candidates`);
+    found = found.concat(fromSearch);
+  } else {
+    caveats.push("Raider.IO was not swept — no search capture supplied.");
+  }
+
+  if (discordFile !== null) {
+    const fromFeed = candidatesFromFeed(readFileSync(discordFile, "utf8"), {
+      currentTier: CURRENT_TIER,
+      seenAt: now,
+    });
+    console.log(`discord:   ${fromFeed.length} candidates`);
+    found = found.concat(fromFeed);
+  } else {
+    caveats.push("The Discord feeds were not swept — no capture supplied.");
+  }
+
+  caveats.push(
+    "Guilds of WoW is not swept: its recruit pool has no API, and the site's default view is unfiltered (ADR-0003).",
+  );
+
+  // Same person on two venues: keep the first sighting, which carries the stronger schedule
+  // evidence because Raider.IO is read before Discord.
+  const byKey = new Map<string, CandidateFacts>();
+  for (const facts of found) {
+    const key = candidateKey(facts.identity);
+    if (!byKey.has(key)) byKey.set(key, facts);
+  }
+  const unique = [...byKey.values()];
+  if (unique.length !== found.length) {
+    console.log(`merged:    ${found.length - unique.length} duplicate sighting(s) across venues`);
+  }
+
+  let candidates = unique;
+  if (!skipEnrich) {
+    console.log(`enriching ${candidates.length} via the Raider.IO public API...`);
+    const result = await enrichAll(candidates);
+    candidates = result.enriched;
+    if (result.failed.length > 0) {
+      caveats.push(
+        `Could not enrich ${result.failed.length}: ${result.failed.map((f) => `${f.name} (${f.reason})`).join(", ")}.`,
+      );
+    }
+  } else {
+    caveats.push("Enrichment skipped, so class and item level are only as good as the venue's.");
+  }
+
+  const ledger = await Ledger.open(ledgerPath);
+  try {
+    let created = 0;
+    for (const facts of candidates) {
+      const { created: isNew } = ledger.recordSighting({
+        identity: facts.identity,
+        displayName: facts.displayName,
+        venue: facts.venue,
+        sourceRef: facts.sourceRef,
+        aliases: facts.aliases,
+        at: facts.seenAt,
+      });
+      if (isNew) created += 1;
+    }
+    console.log(`ledger:    ${created} new, ${candidates.length - created} seen before`);
+
+    const ranked = rankCandidates(candidates, {
+      guild: SUBSTITUTE,
+      now,
+      lastContactedAt: (facts) => ledger.lastContactedAt(candidateKey(facts.identity)),
+    });
+
+    const date = now.toISOString().slice(0, 10);
+    const portfolioPath = join(outDir, `sweep-${date}.html`);
+    write(portfolioPath, renderPortfolio(ranked, { guild: SUBSTITUTE, generatedAt: now, caveats }));
+
+    const toDraft = draftable(ranked);
+    const queuePath = join(outDir, `send-queue-${date}.md`);
+    write(queuePath, renderQueue(draftAll(toDraft, SUBSTITUTE), SUBSTITUTE));
+
+    const checkPath = join(outDir, `thread-check-${date}.md`);
+    write(checkPath, renderThreadCheck(threadCheckList(ledger.awaitingThreadCheck())));
+
+    console.log(`\nportfolio:   ${portfolioPath}`);
+    console.log(`send queue:  ${queuePath}  (${toDraft.length} draft(s), nothing sent)`);
+    console.log(`thread check:${checkPath}`);
+    for (const caveat of caveats) console.log(`  caveat: ${caveat}`);
+  } finally {
+    ledger.close();
+  }
+}
+
+await main();

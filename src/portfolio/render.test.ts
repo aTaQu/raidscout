@@ -1,0 +1,114 @@
+import { describe, expect, it } from "vitest";
+import { SUBSTITUTE } from "../config/guild.js";
+import { rankCandidates } from "../rank/rank.js";
+import type { CandidateFacts } from "../sources/types.js";
+import { escapeHtml, renderPortfolio } from "./render.js";
+
+const NOW = new Date("2026-11-28T12:00:00.000Z");
+
+function facts(over: Partial<CandidateFacts> & { name: string }): CandidateFacts {
+  return {
+    identity: { region: "eu", realm: "Kazzak", name: over.name },
+    displayName: over.name,
+    venue: "raiderio",
+    sourceRef: "t",
+    seenAt: NOW,
+    className: "Priest",
+    spec: "Holy",
+    role: "healer",
+    itemLevel: 335,
+    mythicPlusScore: null,
+    raidProgress: null,
+    mythicKills: null,
+    parsePercentile: null,
+    schedule: { kind: "venue-filtered", venue: "raiderio" },
+    contacts: [{ kind: "discord", value: "someone" }],
+    aliases: [],
+    bio: null,
+    listedAt: null,
+    ...over,
+  };
+}
+
+function page(list: CandidateFacts[], caveats?: string[]) {
+  const ranked = rankCandidates(list, { guild: SUBSTITUTE, now: NOW });
+  return renderPortfolio(ranked, { guild: SUBSTITUTE, generatedAt: NOW, caveats });
+}
+
+describe("escapeHtml", () => {
+  it("neutralises markup from a candidate bio", () => {
+    expect(escapeHtml('<script>alert("x")</script>')).toBe(
+      "&lt;script&gt;alert(&quot;x&quot;)&lt;/script&gt;",
+    );
+  });
+});
+
+describe("renderPortfolio", () => {
+  it("is a standalone document", () => {
+    const html = page([facts({ name: "Thistlebrook" })]);
+    expect(html.startsWith("<!doctype html>")).toBe(true);
+    expect(html).not.toContain("<script src");
+  });
+
+  it("heads the page with the guild, window and progression", () => {
+    const html = page([facts({ name: "Thistlebrook" })]);
+    expect(html).toContain("Substitute");
+    expect(html).toContain("Wed &amp; Thu 11:30-14:30 CET");
+    expect(html).toContain("4/8 M");
+  });
+
+  it("separates confirmed availability from unasked", () => {
+    const html = page([
+      facts({ name: "Sure" }),
+      facts({ name: "Maybe", schedule: { kind: "unknown" } }),
+    ]);
+    expect(html).toContain("Ready to contact");
+    expect(html).toContain("Ask about availability first");
+  });
+
+  it("omits a group with nobody in it", () => {
+    const html = page([facts({ name: "Sure" })]);
+    expect(html).not.toContain("Cannot make the raid window");
+  });
+
+  it("shows the reasons a candidate was placed", () => {
+    const html = page([facts({ name: "Thistlebrook" })]);
+    expect(html).toContain("fills a gap you named");
+  });
+
+  it("marks someone already contacted", () => {
+    const ranked = rankCandidates([facts({ name: "Known" })], {
+      guild: SUBSTITUTE,
+      now: NOW,
+      lastContactedAt: () => new Date("2026-10-25T00:00:00.000Z"),
+    });
+    const html = renderPortfolio(ranked, { guild: SUBSTITUTE, generatedAt: NOW });
+    expect(html).toContain("already contacted 2026-10-25");
+  });
+
+  it("says when a candidate left no way to reach them", () => {
+    const html = page([facts({ name: "Silent", contacts: [] })]);
+    expect(html).toContain("no contact details given");
+  });
+
+  it("escapes a hostile bio rather than rendering it", () => {
+    const html = page([facts({ name: "Tricky", bio: "<img src=x onerror=alert(1)>" })]);
+    expect(html).not.toContain("<img src=x");
+    expect(html).toContain("&lt;img src=x");
+  });
+
+  it("escapes a hostile character name in the radio group too", () => {
+    const html = page([facts({ name: 'Bad"Name' })]);
+    expect(html).not.toContain('name="d-Bad"Name"');
+  });
+
+  it("shows caveats so the gaps are not invisible", () => {
+    const html = page([facts({ name: "A" })], ["Guilds of WoW not covered"]);
+    expect(html).toContain("Gaps in this sweep");
+    expect(html).toContain("Guilds of WoW not covered");
+  });
+
+  it("renders an empty sweep without falling over", () => {
+    expect(page([])).toContain("0 candidates");
+  });
+});

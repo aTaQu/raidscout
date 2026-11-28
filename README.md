@@ -26,6 +26,16 @@ cp .env.example .env   # then fill it in
 npm test
 ```
 
+## Running a sweep
+
+```bash
+npm run sweep -- --raiderio data/raiderio-search.json --discord data/feed.txt
+npm run decide -- --accept "Name, Name" --pass "Name"
+```
+
+Capture steps, output files and what the sweep deliberately does not cover are in
+[docs/sweeping.md](docs/sweeping.md).
+
 ## Verify
 
 | | |
@@ -36,8 +46,10 @@ npm test
 
 ## Docs
 
+- [Running a sweep](docs/sweeping.md) — capture, run, decide
 - [Venue map](docs/venues.md) — what each site offers, how we read it, what its rules allow
+- [Backfilling Raider.IO threads](docs/backfill-raiderio.md)
 - [Decision records](docs/adr/)
-- [WCL listing draft](docs/wcl-recruitment-listing.md)
+- [Warcraft Logs listing](docs/wcl-recruitment-listing.md)
 
 Sister project: [`raidlog`](../raidlog) analyses the raid nights this one staffs.

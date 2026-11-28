@@ -1,0 +1,58 @@
+{
+  "total": { "value": 2, "relation": "eq" },
+  "matches": [
+    {
+      "type": "character",
+      "name": "Thistlebrook",
+      "data": {
+        "id": 238598033,
+        "name": "Thistlebrook",
+        "level": 90,
+        "itemLevelEquipped": 334.5,
+        "role": "healer",
+        "class": { "id": 7, "name": "Shaman", "slug": "shaman" },
+        "spec": { "id": 264, "name": "Restoration", "slug": "restoration" },
+        "realm": { "name": "Tarren Mill", "slug": "tarren-mill" },
+        "region": { "short_name": "EU", "slug": "eu" },
+        "mplus": {
+          "season-mn-2": { "all": { "score": 4252 } },
+          "season-mn-1": { "all": { "score": 4100 } }
+        },
+        "recruitment": {
+          "guild_raids": {
+            "profile": {
+              "id": 359640,
+              "caption": "disc: thistle5617",
+              "published_at": "2026-11-19T17:56:51.000Z"
+            }
+          }
+        }
+      }
+    },
+    {
+      "type": "character",
+      "name": "Brackenfel",
+      "data": {
+        "id": 238598099,
+        "name": "Brackenfel",
+        "level": 90,
+        "itemLevelEquipped": 337.625,
+        "role": "dps",
+        "class": { "id": 1, "name": "Warrior", "slug": "warrior" },
+        "spec": { "id": 71, "name": "Arms", "slug": "arms" },
+        "realm": { "name": "Kazzak", "slug": "kazzak" },
+        "region": { "short_name": "EU", "slug": "eu" },
+        "mplus": { "season-mn-2": { "all": { "score": 4057 } } },
+        "recruitment": {
+          "guild_raids": {
+            "profile": {
+              "id": 349823,
+              "caption": "Old warrior, multiple CE since Shadowlands",
+              "published_at": "2026-11-23T18:10:17.000Z"
+            }
+          }
+        }
+      }
+    }
+  ]
+}

@@ -3,61 +3,64 @@
 Goal: one command produces a portfolio of today's candidates, with no candidate on it that anyone
 has already spoken to, and a draft message per accepted pick that David sends by hand.
 
-The spine (identity + ledger) is built and green. Everything below hangs off it.
+**Status: the goal is met.** `npm run sweep` does all of it; see [`docs/sweeping.md`](../docs/sweeping.md).
+Three items remain, and every one of them is blocked on something outside the code.
 
 ---
 
 ## Phase 1 — stop double-messaging
 
-The ledger is blind to every conversation that happened before it existed, and David has been
-messaging Raider.IO matches by hand. Until this phase lands, nothing should draft anything.
-
-### Wave 1 (parallel)
-
 - [x] **Backfill prior Raider.IO threads.** Done 2026-11-28: 38 threads captured, 35 imported,
-      2 repliers, 3 unkeyable (no character profile — named in the import output for manual check).
+      1 replier, 3 unkeyable (named in the import output for manual check).
       See [`docs/backfill-raiderio.md`](../docs/backfill-raiderio.md).
-      `Scope: in src/backfill/** src/sources/raiderio/** fixtures/raiderio/**`
-- [ ] **Ingest the Warcraft Logs webhook.** Once the Discord webhook is set on the WCL listing it
-      pushes new matching players automatically — the only push signal across any venue. Parse the
-      webhook payload into sightings.
+- [x] **Thread-check pass.** `src/outreach/thread-check.ts` emits a per-candidate list of venue
+      inbox links; the sweep writes it to `data/thread-check-<date>.md`.
+- [ ] **Ingest the Warcraft Logs webhook.** *Blocked:* no webhook URL is set on the WCL listing,
+      so there is no payload to parse. Still the only push signal across any venue.
       `Scope: in src/sources/warcraftlogs/**`
-- [ ] **Thread-check pass.** For each candidate in `awaitingThreadCheck()`, surface the venue inbox
-      link so the operator can confirm "no thread" in one click, then `markThreadsChecked`.
-      `Scope: in src/outreach/** src/outreach/*.test.ts`
 
 ## Phase 2 — candidates in
 
-### Wave 2 (parallel)
-
-- [ ] **Discord LFG parser.** Parse the enforced post format from the tier channels into sightings,
-      including the Raider.IO and Warcraft Logs links. Pure function over pasted text; fixtures only.
-      `Scope: in src/sources/discord/**`
-- [ ] **GoW inbound applications.** Poll `management/recruitment-applications` on the REST key,
-      zod-parse, record sightings. This is the one fully automated source (ADR-0003).
+- [x] **Discord feed parser.** `src/sources/discord/feed.ts`. Reads the recruitment-feed bot cards
+      rather than the eight tier channels — one stream, one format, already normalised. Every
+      candidate lands with `schedule: unknown`, which is the honest answer for a feed that does not
+      filter on raid times.
+- [x] **Raider.IO capture.** `src/sources/raiderio/search.ts`. Lifts the Discord handle out of the
+      caption and marks results availability-matched, because the search filtered on our schedule.
+- [ ] **GoW inbound applications.** *Blocked:* the guild API keys have not been generated at
+      `/manage/api`, and no response has ever been recorded — writing a zod schema for a payload
+      nobody has seen would be inventing it. Generate the keys, capture one response, then build.
       `Scope: in src/sources/guildsofwow/**`
-- [ ] **Raider.IO capture.** Normalise an operator-captured advanced-search payload into sightings,
-      lifting the Discord handle out of `caption` where there is one. No fetching here (ADR-0001).
-      `Scope: in src/sources/raiderio/**`
 
 ## Phase 3 — judgment
 
-- [ ] **Enrichment.** Raider.IO public API + WCL v2 for real parse quality. Network at the edge,
-      pure analysis behind it, fixtures in tests.
-- [ ] **Schedule fit.** Score a candidate's stated availability against Wed/Thu 11:30–14:30 CET.
-      The one filter that matters most and the cheapest to get wrong.
-- [ ] **Ranking.** Combine fit, progression, parse quality and roster need into an ordering, with a
-      written reason per candidate — the reason is the product, not the number.
+- [x] **Enrichment.** `src/enrich/raiderio.ts` over the public v1 API. Network in one function;
+      parsing and merging pure either side of it. A character the API refuses is kept and named,
+      never silently dropped.
+- [x] **Schedule fit.** `src/rank/schedule-fit.ts`. Three verdicts — matches, mismatch, unknown —
+      deliberately not a score.
+- [x] **Ranking.** `src/rank/rank.ts`. Four groups, ordered by need priority then a crude quality
+      composite, with the reasons attached to every candidate.
 
 ## Phase 4 — out
 
-- [ ] **Portfolio page.** Self-contained HTML per sweep: ranked cards, reasons, logs excerpts,
-      accept/pass checkboxes, suspected alt links to confirm.
-- [ ] **Decision import.** Read the page's exported decisions back into ledger states.
-- [ ] **Draft messages.** One personalised draft per accepted candidate, drawing on their logs and
-      leading with the daytime angle. Written to a send queue. **Nothing sends** (ADR-0001).
+- [x] **Portfolio page.** `src/portfolio/render.ts`. Self-contained HTML, works from `file://`,
+      escapes everything a candidate wrote.
+- [x] **Decision import.** `npm run decide`. Refuses an ambiguous name rather than marking the
+      wrong person.
+- [x] **Draft messages.** `src/outreach/draft.ts`. Leads with the daytime slot, cites the
+      candidate's own numbers, opens with the availability question when it is unknown.
+      Written to a queue. **Nothing sends** (ADR-0001).
 
 ---
+
+## What is left, and what it needs from a human
+
+| Item | Needs |
+|---|---|
+| WCL webhook ingest | A webhook URL set on the Warcraft Logs recruitment listing |
+| GoW inbound applications | API keys generated at `guildsofwow.com/manage/api`, plus one recorded response to build a schema from |
+| GoW recruit pool | Region, schedule and progression filters configured in the GoW UI — then it is worth reading at all |
 
 ## Not in this plan
 

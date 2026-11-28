@@ -1,4 +1,5 @@
-import { readFile } from "node:fs/promises";
+import { mkdir, readFile } from "node:fs/promises";
+import { dirname } from "node:path";
 import type { SQLOutputValue } from "node:sqlite";
 import { DatabaseSync } from "node:sqlite";
 import type { Alias, CandidateKey, CharacterIdentity, Region } from "../identity/identity.js";
@@ -86,8 +87,15 @@ export class Ledger {
     this.#db = db;
   }
 
-  /** `path` defaults to an in-memory database, which is what the tests use. */
+  /**
+   * `path` defaults to an in-memory database, which is what the tests use.
+   * A file path gets its directory created: the ledger lives under gitignored `data/`, which is
+   * therefore absent on a fresh clone.
+   */
   static async open(path = ":memory:"): Promise<Ledger> {
+    if (path !== ":memory:") {
+      await mkdir(dirname(path), { recursive: true });
+    }
     const db = new DatabaseSync(path);
     db.exec("PRAGMA foreign_keys = ON;");
     db.exec(await readFile(SCHEMA_URL, "utf8"));
@@ -152,6 +160,17 @@ export class Ledger {
       | Row
       | undefined;
     return row === undefined ? null : toCandidate(row);
+  }
+
+  /**
+   * Find candidates by character name alone. Returns every match, because the same name on two
+   * realms is two people — the caller has to deal with more than one rather than take the first.
+   */
+  findByName(name: string): Candidate[] {
+    const rows = this.#db
+      .prepare("SELECT * FROM candidate WHERE name = ? ORDER BY key")
+      .all(name.trim().toLowerCase()) as Row[];
+    return rows.map(toCandidate);
   }
 
   candidatesForAlias(alias: Alias): CandidateKey[] {
